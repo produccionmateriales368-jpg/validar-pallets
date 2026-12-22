@@ -44,7 +44,7 @@ const nuevo = leerEnlace(location.hash);
 if (location.hash) history.replaceState(null, '', location.pathname);
 if (nuevo && !acceso()) localStorage.setItem(GUARDADO, JSON.stringify(nuevo));
 else if (nuevo && JSON.stringify(nuevo) !== JSON.stringify(acceso())) {
-  // No se cambia solo: alguien podría enviar un enlace falso para pedir los PIN.
+  // No se cambia solo: alguien podría enviar un enlace falso para pedir las contraseñas.
   $('link').value = location.origin + location.pathname + '#' + new URLSearchParams(nuevo);
   pedirEnlace('Este enlace es distinto del que ya usa este teléfono. Acepta el cambio solo si te lo envió tu supervisor.');
 }

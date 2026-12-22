@@ -40,6 +40,7 @@ button:disabled{opacity:.55;cursor:wait}
 #photo{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}#photo:focus-visible+.cam{outline:3px solid #1769e0;outline-offset:2px}#photo:disabled+.cam{opacity:.55}
 :focus-visible{outline:3px solid #1769e0;outline-offset:2px}
 #fScan .note{margin:16px 0 0}#fScan small{margin-top:12px}form>div,form>fieldset{margin:0 0 16px}#diffs{margin-top:16px}
+.see{display:flex;gap:10px;align-items:center;min-height:44px;margin:4px 0 0;font-weight:500}.see input{width:22px;height:22px;margin:0}
 fieldset{border:0;padding:0}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .opt{position:relative;margin:0}.opt input{position:absolute;opacity:0;inset:0;pointer-events:none}
@@ -83,8 +84,11 @@ li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-w
   <section class="label wide" id="login">
     <img class="logo" src="logo.png" alt="Procesadora Torre Blanca" width="420" height="347">
     <form id="fLogin">
-      <div><label for="pin">Tu PIN de 6 números</label>
-      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required></div>
+      <div><label for="user">Usuario</label>
+      <input id="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></div>
+      <div><label for="pass">Contraseña</label>
+      <input id="pass" type="password" autocomplete="current-password" autocapitalize="none" maxlength="60" required>
+      <label class="see"><input type="checkbox" id="see"> Mostrar contraseña</label></div>
       <p class="err" role="alert" hidden></p>
       <button>Entrar</button>
       <button type="button" class="alt" id="install" hidden>Instalar en este teléfono</button>

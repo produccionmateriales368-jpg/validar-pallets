@@ -28,7 +28,7 @@ function logout() {
   session = null;
   $('work').hidden = $('side').hidden = $('who').hidden = $('mark').hidden = true;
   $('login').hidden = false;
-  $('pin').focus();
+  $('user').focus();
 }
 function freshness(r) {
   setText('scanStale', r.aviso);
@@ -54,7 +54,7 @@ function onSubmit(id, work) {
       if (msg.includes('SESION:')) {
         logout();
         const le = $('fLogin').querySelector('.err');
-        le.textContent = 'Tu sesión terminó. Ingresa tu PIN para continuar.'; le.hidden = false;
+        le.textContent = 'Tu sesión terminó. Entra otra vez para continuar.'; le.hidden = false;
       } else {
         err.textContent = /NetworkError|HTTP|conexi/i.test(msg) ? 'Sin conexión: no se confirmó el registro. Revisa la señal y vuelve a intentar.' : msg;
         err.hidden = false;
@@ -64,9 +64,9 @@ function onSubmit(id, work) {
 }
 
 onSubmit('fLogin', async () => {
-  const r = await call('entrar', $('pin').value);
+  const r = await call('entrar', $('user').value, $('pass').value);
   session = r.sesion;
-  $('pin').value = '';
+  $('pass').value = ''; $('pass').type = 'password'; $('see').checked = false;
   $('name').textContent = r.nombre;
   freshness(r);
   $('login').hidden = true;
@@ -221,5 +221,6 @@ async function refresh() {
 document.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', next));
 $('exit').addEventListener('click', () => { next(); logout(); });
 setInterval(refresh, 60000);
-$('pin').focus();
+$('see').addEventListener('change', () => { $('pass').type = $('see').checked ? 'text' : 'password'; });
+$('user').focus();
 }
