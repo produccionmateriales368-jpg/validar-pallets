@@ -1,13 +1,26 @@
 {
 const $ = id => document.getElementById(id);
 const VIEWS = ['scan', 'check', 'result'];
-const FIELDS = [['TIPO_CAJA', 'Tipo de caja'], ['DESTINO', 'Destino'], ['MARCA', 'Marca'], ['CLIENTE', 'Cliente'],
-  ['EXPORTADOR', 'Exportador'], ['VARIEDAD', 'Variedad'], ['CALIBRE', 'Calibre', 1], ['PESO_CAJA', 'Peso caja', 1],
-  ['CAJAS', 'Cajas', 1], ['KILOS', 'Kilos del pallet'], ['PLU', 'Etiqueta PLU'], ['CATEGORIA', 'Categoría'], ['ESTADO', 'Estado del pallet'], ['SITUACION', 'Situación']];
-const DIFFS = [['TIPO_CAJA', 'Tipo de caja'], ['DESTINO', 'Destino'], ['MARCA', 'Marca'], ['EXPORTADOR', 'Exportador'], ['CLIENTE', 'Cliente'],
-  ['VARIEDAD', 'Variedad'], ['CALIBRE', 'Calibre'], ['CAJAS', 'Cajas'], ['PESO_CAJA', 'Peso'], ['FUC', 'FUC'], ['PLU', 'PLU'], ['DANO', 'Con daño'], ['OTRO', 'Otro']];
-const TABS = ['Validar', 'Dia', 'Revisar', 'Excel', 'Usuarios'];
-let people = null, editing = null, session = null, current = null, requestId = null, tab = 'Validar', day = null, filter = '';
+// Primero lo que se cuenta y se mira en el pallet; después, en el orden de la etiqueta de la caja.
+const GROUPS = [
+  ['En el pallet', [['CAJAS', 'Cajas', 'count'], ['KILOS', 'Kilos del pallet', 'count'], ['LINEA', 'Línea'], ['TIPO_CAJA', 'Tipo de caja'], ['MARCA', 'Marca'], ['PLU', 'Etiqueta PLU'],
+    ['CLIENTE', 'Cliente'], ['ESTADO', 'Estado del pallet'], ['SITUACION', 'Situación']]],
+  ['En la etiqueta de la caja', [['EXPORTADOR', 'Exportador', 'full'], ['CALIBRE', 'Calibre', 'big'], ['CATEGORIA', 'Categoría', 'big'], ['PESO_CAJA', 'Peso', 'big'],
+    ['DESTINO', 'Destino'], ['VARIEDAD', 'Variedad']]]];
+const DIFFS = [['CAJAS', 'Cajas'], ['TIPO_CAJA', 'Tipo de caja'], ['MARCA', 'Marca'], ['PLU', 'PLU'], ['CLIENTE', 'Cliente'], ['EXPORTADOR', 'Exportador'],
+  ['CALIBRE', 'Calibre'], ['PESO_CAJA', 'Peso'], ['DESTINO', 'Destino'], ['VARIEDAD', 'Variedad'], ['FUC', 'FUC'], ['TRAZABILIDAD', 'Trazabilidad'], ['CLP', 'CLP'],
+  ['DANO', 'Con daño'], ['OTRO', 'Otro']];
+// Un pallet puede juntar varios lotes, cada uno con su código.
+const PER_LOT = [['TRAZABILIDAD', 'Trazabilidad'], ['CLP', 'CLP']];
+// Cómo se levanta una observación. Los textos que se guardan los pone el servidor.
+const FIXES = [['SISTEMA', 'Se corrigió en el sistema'], ['PALLET', 'Se corrigió el pallet'], ['TARJA', 'Se cambió la tarja, mismo código'], ['ERROR', 'La observación no correspondía'],
+  ['OTRO_CODIGO', 'Tiene otro código'], ['NO_EXISTE', 'Ya no existe']];
+const OPEN = { CORREGIDO: ['CORREGIDO EN EL SISTEMA', 'k-ok', 'El sistema ya coincide con lo que se contó. Falta que revises el pallet y lo confirmes.'],
+  CAMBIO: ['CAMBIÓ EN EL SISTEMA', 'k-wait', 'El sistema cambió. Revisa si ya coincide con el pallet.'],
+  NO_FIGURA: ['YA NO FIGURA', 'k-wait', 'Este código ya no figura en el sistema. Puede que el pallet tenga otro código.'],
+  PENDIENTE: ['PENDIENTE', 'k-bad', 'El sistema sigue igual que cuando se observó.'] };
+const TABS = ['Validar', 'Observaciones', 'Dia', 'Revisar', 'Excel', 'Usuarios'];
+let fromList = false, people = null, editing = null, session = null, current = null, requestId = null, tab = 'Validar', day = null, filter = '';
 
 // En Google usa el servidor real; en la demostración usa window.demoServer.
 const call = (fn, ...args) => new Promise((ok, fail) => {
@@ -38,8 +51,9 @@ function logout() {
   // Otra persona puede entrar en el mismo teléfono.
   day = people = editing = null; $('find').value = '';
   document.querySelectorAll('dialog.box[open]').forEach(d => d.close());
-  ['usersList', 'log', 'dayList', 'reviewList', 'filters', 'meter'].forEach(i => $(i).replaceChildren());
-  ['dayNote', 'reviewNote', 'excelNote', 'alert', 'sync', 'dayText'].forEach(i => setText(i, ''));
+  fromList = false; setText('pending', '');
+  ['openList', 'closedList', 'usersList', 'log', 'dayList', 'reviewList', 'filters', 'meter'].forEach(i => $(i).replaceChildren());
+  ['dayNote', 'reviewNote', 'excelNote', 'alert', 'sync', 'dayText', 'openText', 'openNote'].forEach(i => setText(i, ''));
   $('user').focus();
 }
 // Una sola hora de datos para toda la pantalla.
@@ -62,8 +76,9 @@ function next() {
   ['fScan', 'fCheck'].forEach(f => $(f).reset());
   document.querySelectorAll('.err').forEach(e => e.hidden = true);
   current = requestId = null;
-  $('diffs').hidden = $('countBox').hidden = true; $('countNote').textContent = '';
+  $('diffs').hidden = $('countBox').hidden = $('how').hidden = true; $('countNote').textContent = '';
   show('scan');
+  if (fromList) { fromList = false; openTab('Observaciones'); }   // vuelve a la lista de donde salió
 }
 // Bloquea el botón mientras guarda y muestra el error sin borrar lo escrito.
 function onSubmit(id, work) {
@@ -99,9 +114,11 @@ onSubmit('fLogin', async () => {
   $('side').hidden = !side;
   // Lo que no puede hacer cada rol lo rechaza el servidor; aquí solo se oculta.
   const can = r.puede || { validar: true, verTodo: r.admin, usuarios: false };
-  $('tabs').hidden = !can.verTodo && !can.usuarios;
+  $('tObservaciones').hidden = !r.puede;
+  $('tabs').hidden = !r.puede && !can.verTodo;
   $('tDia').hidden = $('tRevisar').hidden = $('tExcel').hidden = !can.verTodo;
   $('tUsuarios').hidden = !can.usuarios;
+  $('tabs').classList.toggle('many', TABS.filter(t => !$('t' + t).hidden).length > 4);
   $('tValidar').textContent = can.validar ? 'Validar' : 'Buscar';
   document.body.className = 'in' + (side ? '' : ' solo') + ($('tabs').hidden ? '' : ' boss');
   ['day', 'from', 'to'].forEach(i => { $(i).value = today(); });
@@ -130,47 +147,90 @@ onSubmit('fScan', async () => {
   $('cTitle').textContent = title; $('cText').textContent = text;
   $('cPallet').textContent = r.pallet;
   $('cData').hidden = !r.datos;
-  $('cData').replaceChildren(...FIELDS.filter(f => r.datos && r.datos[f[0]]).map(([key, name, big]) => {
-    const d = document.createElement('div'), s = document.createElement('small');
-    if (big) d.className = 'big';
-    s.textContent = key === 'CAJAS' && r.lineas.length > 1 ? 'Cajas en total' : name;
-    const shown = key === 'VARIEDAD' && r.datos.PRODUCTO ? r.datos.PRODUCTO + '/' + r.datos.VARIEDAD : r.datos[key];
-    d.append(s, shown.replace(/\//g, '/\u200b'));   // permite partir la línea después de "/"
-    return d;
+  const lot = PER_LOT.filter(([k]) => (r.porLote || []).includes(k));
+  // Un pallet que ya salió de los datos solo conserva lo que se guardó al validarlo.
+  const saved = r.lineas.length ? [] : [['FUC', 'FUC'], ...lot].map(([k, name]) => [k, name, 'full']);
+  $('cData').replaceChildren(...!r.datos ? [] : GROUPS.flatMap(([title, fields], n) => {
+    const cells = [...fields, ...n ? saved : []].filter(f => r.datos[f[0]]).map(([key, name, kind]) => {
+      const d = document.createElement('div'), s = document.createElement('small');
+      d.className = kind || '';
+      s.textContent = key === 'CAJAS' && r.lineas.length > 1 ? 'Cajas en total' : name;
+      const shown = key === 'VARIEDAD' && r.datos.PRODUCTO ? r.datos.PRODUCTO + '/' + r.datos.VARIEDAD : r.datos[key];
+      d.append(s, shown.replace(/\//g, '/\u200b'));   // permite partir la línea después de "/"
+      return d;
+    });
+    const big = cells.filter(d => d.className === 'big');
+    if (big.length < 3) big.forEach(d => { d.className = 'count'; });
+    const half = cells.filter(d => !/big|full/.test(d.className));
+    if (half.length % 2) half.at(-1).classList.add('full');   // sin hueco al final
+    const h = document.createElement('h3');
+    h.textContent = title;
+    return cells.length ? [h, ...cells] : [];
   }));
+  PER_LOT.forEach(([k]) => { $('d_' + k).closest('label').hidden = !lot.some(x => x[0] === k); });
   $('cLines').hidden = !r.lineas.length;
-  $('cLines').querySelector('tbody').replaceChildren(...r.lineas.map(l => {
+  $('cLines').querySelector('tbody').replaceChildren(...r.lineas.flatMap(l => {
     const tr = document.createElement('tr');
     [l.FUC, l.CALIBRE, l.CAJAS, l.KILOS].forEach(v => tr.insertCell().textContent = v);
-    return tr;
+    // La línea se repite por lote solo si el pallet junta varias.
+    const extra = r.datos.LINEA && r.datos.LINEA.includes(' / ') ? [...lot, ['LINEA', 'Línea']] : lot;
+    if (!extra.length) return [tr];
+    const codes = document.createElement('tr'), td = codes.insertCell();
+    codes.className = 'codes'; td.colSpan = 4;
+    td.append(...extra.map(([k, name]) => {
+      const d = document.createElement('div'), b = document.createElement('b');
+      b.textContent = l[k] || 'sin dato'; d.append(name + ': ', b);
+      return d;
+    }));
+    return [tr, codes];
   }));
   setText('cStale', r.aviso);
-  setText('cPrev', !r.previa || done ? '' : `Antes quedó ${r.previa.resultado.toLowerCase()}: ${r.previa.motivo}. Revísalo otra vez.`);
+  const open = r.pendiente;
+  $('cOpen').hidden = !open;
+  if (open) {
+    $('oWhat').textContent = open.motivo + (open.nota ? `. ${open.nota}` : '');
+    $('oWho').textContent = `Observó ${open.operario}, el ${open.fecha.slice(0, 16)}.` + (open.veces > 1 ? ` Se observó ${open.veces} veces, la primera el ${open.desde.slice(0, 16)}.` : '');
+    $('oNow').textContent = OPEN[open.estado][2] + (open.cambios ? ` ${open.cambios}.` : '');
+  }
+  if (r.previa && r.previa.resultado === 'LEVANTADO') setText('cPrev', `Este código ya se cerró: ${r.previa.motivo}. Lo anotó ${r.previa.operario}, el ${r.previa.fecha.slice(0, 16)}.`);
+  else setText('cPrev', !r.previa || done || open ? '' : `Antes quedó ${r.previa.resultado.toLowerCase()}: ${r.previa.motivo}. Revísalo otra vez.`);
   const twins = (r.parecidos || []).map(p => `${p.pallet} (${p.cajas} cajas)`).join(', ');
   setText('cTwin', twins && !done ? `Posible lectura doble. ${twins} tiene casi el mismo contenido y nadie lo ha validado. Comprueba que sean pallets distintos.` : '');
-  const canSave = r.registrar && !done && r.lineas.length > 0;   // en modo consulta solo se muestran los datos
-  $('ask').hidden = !read || !canSave;
-  $('good').required = read && canSave;
+  const canSave = r.registrar && !done && (r.lineas.length > 0 || !!open);   // en modo consulta solo se muestran los datos
+  const asks = canSave && (read || !!open);
+  $('ask').hidden = !asks;
+  $('good').required = asks;
+  // Si el código ya no figura, solo se puede cerrar.
+  $('good').closest('label').hidden = $('harm').closest('label').hidden = !read;
+  $('goneBox').hidden = !open;
+  if (open && !read) $('gone').checked = true;
+  choose();
   $('obsBox').hidden = $('save').hidden = !canSave;
   $('back').textContent = canSave ? 'Volver' : 'Escanear otro pallet';
   $('actions').className = canSave ? 'two' : '';
-  $('save').textContent = 'Guardar';
   show('check');
 });
 
 onSubmit('fCheck', async () => {
   const diffs = $('harm').checked ? DIFFS.map(d => d[0]).filter(k => $('d_' + k).checked) : [];
+  const fix = $('how').hidden ? '' : ($('howList').querySelector(':checked') || {}).value;
+  if (!$('how').hidden && !fix) throw new Error('Marca cómo se levantó la observación.');
+  if (fix === 'OTRO_CODIGO' && !$('newCode').value.trim()) throw new Error('Escribe el código nuevo del pallet.');
   if ($('harm').checked && !diffs.length) throw new Error('Marca qué es lo que no coincide.');
   if (diffs.includes('CAJAS') && !/^\d+$/.test($('count').value.trim())) throw new Error('Escribe cuántas cajas contaste.');
   const r = await call('validarPallet', session, {
     contadas: diffs.includes('CAJAS') ? $('count').value.trim() : '',
     id: requestId, pallet: current.pallet, huella: current.huella, diferencias: diffs, observacion: $('obs').value,
+    solucion: fix, codigoNuevo: fix === 'OTRO_CODIGO' ? $('newCode').value : '',
   });
-  const ok = r.resultado === 'CONFORME';
+  const ok = r.resultado === 'CONFORME' || r.resultado === 'LEVANTADO';
   $('result').classList.toggle('ok', ok);
   $('rTitle').textContent = r.resultado;
-  $('rText').textContent = ok ? `${r.pallet}: validado y guardado.`
-    : `${r.pallet}: ${r.motivo}. Sepáralo y avisa al supervisor.`;
+  $('rText').textContent = r.resultado === 'LEVANTADO' ? `${r.pallet}: ${r.motivo}.` + (r.codigoNuevo ? ' Valida también el código nuevo, si todavía falta.' : '')
+      + (r.sigue ? ` ${r.pallet} todavía figura en el sistema: pide que lo revisen, para que no se cuente dos veces.` : '')
+    : ok ? `${r.pallet}: ${r.levantada ? 'observación levantada. Quedó conforme.' : 'validado y guardado.'}`
+    : `${r.pallet}: ${r.motivo}. Sepáralo y avisa al supervisor. Queda en Observaciones hasta que alguien la levante.`;
+  $('next').textContent = fromList ? 'Volver a Observaciones' : 'Siguiente pallet';
   show('result');
   refresh();
 });
@@ -231,7 +291,22 @@ $('photo').addEventListener('change', async () => {
 });
 
 $('diffList').innerHTML = DIFFS.map(([k, n]) => `<label class="opt"><input type="checkbox" id="d_${k}"><span>${n}</span></label>`).join('');
-['good', 'harm'].forEach(i => $(i).addEventListener('change', () => $('diffs').hidden = !$('harm').checked));
+$('howList').innerHTML = FIXES.map(([k, n]) => `<label class="opt"><input type="radio" name="fix" id="f_${k}" value="${k}"><span>${n}</span></label>`).join('');
+// Qué se pregunta según la respuesta. Al levantar una observación también se pide cómo.
+function choose() {
+  const open = current && current.pendiente, gone = $('gone').checked, lifts = !!open && !$('ask').hidden && ($('good').checked || gone);
+  $('fCheck').querySelector('.err').hidden = true;
+  $('diffs').hidden = !$('harm').checked;
+  $('how').hidden = !lifts;
+  FIXES.forEach(([k], i) => { const hide = i > 3 !== gone; $('f_' + k).closest('label').hidden = hide; if (hide) $('f_' + k).checked = false; });
+  if (lifts && !gone && !$('howList').querySelector(':checked') && open.estado === 'CORREGIDO') $('f_SISTEMA').checked = true;
+  $('newBox').hidden = !$('f_OTRO_CODIGO').checked;
+  $('save').textContent = lifts ? 'Levantar' : 'Guardar';
+}
+['good', 'harm', 'gone'].forEach(i => $(i).addEventListener('change', choose));
+$('howList').addEventListener('change', () => { choose(); if ($('f_OTRO_CODIGO').checked) $('newCode').focus(); });
+// La lectora termina con Enter: en este campo solo escribe el código, no guarda.
+$('newCode').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('save').focus(); } });
 
 $('d_CAJAS').addEventListener('change', () => { $('countBox').hidden = !$('d_CAJAS').checked; if ($('d_CAJAS').checked) $('count').focus(); });
 $('count').addEventListener('input', () => {
@@ -241,7 +316,7 @@ $('count').addEventListener('input', () => {
   $('countNote').textContent = d === null ? '' : `El sistema dice ${total}. ` + (d ? `${d < 0 ? 'Faltan' : 'Sobran'} ${Math.abs(d)}.` : 'Es la misma cantidad.');
 });
 // ---------- Administrador. El permiso se comprueba en el servidor en cada pedido.
-const KIND = { ACTIVO: 'k-ok', CONFORME: 'k-ok', OBSERVADO: 'k-bad', 'NO LEIDO': 'k-bad' };
+const KIND = { ACTIVO: 'k-ok', CONFORME: 'k-ok', LEVANTADO: 'k-all', LEVANTADA: 'k-ok', OBSERVADO: 'k-bad', 'NO LEIDO': 'k-bad' };
 const plain = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const message = e => String(e.message || e).replace(/^(Error: )+/, '');
 const clock = () => new Date().toTimeString().slice(0, 5);
@@ -270,6 +345,21 @@ function item(left, right, detail) {
   return li;
 }
 
+async function loadOpen() {
+  const r = await call('observaciones', session);
+  setText('openText', r.total ? `${r.total} ${r.total === 1 ? 'pallet espera' : 'pallets esperan'} que alguien levante su observación.` + (r.listas ? ` ${r.listas} ya se ${r.listas === 1 ? 'corrigió' : 'corrigieron'} en el sistema.` : '') : 'No hay observaciones pendientes.');
+  setText('openNote', r.total > r.lista.length ? `Se muestran ${r.lista.length} de ${r.total}.` : '');
+  fill('openList', r.lista.map(p => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Revisar'; b.setAttribute('aria-label', 'Revisar ' + p.pallet);
+    b.addEventListener('click', () => { next(); openTab('Validar'); fromList = true; useCode(p.pallet); });
+    return [p.pallet, OPEN[p.estado].slice(0, 2), [p.motivo, p.nota, p.cambios && 'Ahora: ' + p.cambios].filter(Boolean).join('\n'), [p.operario + ', ' + p.fecha.slice(0, 16), '', 'Observó'], [p.linea, '', 'Línea:'], [b]];
+  }));
+  $('openTable').closest('.label').hidden = !r.total;
+  $('closedBox').hidden = !r.hoy;
+  fill('closedList', r.levantadas.map(p => [p.pallet, [p.codigoNuevo ? 'OTRO CÓDIGO' : p.solucion.includes('no existe') ? 'YA NO EXISTE' : 'CONFORME', p.codigoNuevo || p.solucion.includes('no existe') ? 'k-all' : 'k-ok'], p.motivo,
+    [p.operario + ', ' + dmy(p.fecha), '', 'Observó'], [[p.levanto + ', ' + dmy(p.cuando), p.solucion + (p.codigoNuevo ? ': ' + p.codigoNuevo : ''), p.notaFinal].filter(Boolean).join('\n'), '', 'Levantó']]));
+}
 async function loadDay() {
   const asked = $('day').value;
   if (!asked) return;
@@ -281,7 +371,8 @@ async function loadDay() {
 }
 function drawDay() {
   const r = day;
-  const groups = [['', 'Leídos', r.total, 'k-all'], ['CONFORME', 'Conformes', r.conformes, 'k-ok'], ['OBSERVADO', 'Observados', r.observados, 'k-bad'], ['SIN VALIDAR', 'Sin validar', r.sinValidar, 'k-wait']];
+  const closed = r.levantados || 0;   // códigos que se cerraron
+  const groups = [['', 'Leídos', r.total, 'k-all'], ['CONFORME', 'Conformes', r.conformes, 'k-ok'], ['OBSERVADO', 'Observados', r.observados, 'k-bad'], ['SIN VALIDAR', 'Sin validar', r.sinValidar, 'k-wait'], ...closed ? [['LEVANTADO', 'Con código cerrado', closed, 'k-all']] : []];
   const done = r.total - r.sinValidar;
   setText('dayText', (r.total ? `${done} de ${r.total} pallets revisados.` : 'No hay pallets de ese día.') + ` Se actualiza sola cada minuto; última vez, ${clock()}.`);
   $('meter').replaceChildren(...groups.slice(1).filter(g => g[2]).map(g => { const i = document.createElement('i'); i.className = g[3]; i.style.width = 100 * g[2] / r.total + '%'; return i; }));
@@ -297,9 +388,9 @@ function drawDay() {
   if (focused !== undefined) [...$('filters').children].find(b => b.dataset.f === focused).focus();
   const words = plain($('find').value.trim());
   const rows = r.lista.filter(p => (!filter || (filter === 'OBSERVADO' ? KIND[p.resultado] === 'k-bad' : p.resultado === filter))
-    && (!words || plain([p.pallet, p.operario, p.motivo].join(' ')).includes(words)));
+    && (!words || plain([p.pallet, p.operario, p.motivo, p.linea].join(' ')).includes(words)));
   setText('dayNote', r.total > r.lista.length ? `Se muestran ${r.lista.length} de ${r.total}. Descarga el Excel para verlos todos.` : r.total && !rows.length ? 'Ningún pallet coincide con lo que buscas.' : '');
-  fill('dayList', rows.map(p => [p.pallet, [p.resultado, KIND[p.resultado] || 'k-wait'], [p.cajas, 'n', 'Cajas:'], p.operario,
+  fill('dayList', rows.map(p => [p.pallet, [p.resultado, KIND[p.resultado] || 'k-wait'], [p.cajas, 'n', 'Cajas:'], [p.linea || '', '', 'Línea:'], p.operario,
     [p.motivo, p.aparecio && p.aparecio.slice(0, 10) > r.dia && 'Apareció en la app el ' + dmy(p.aparecio)].filter(Boolean).join('. ')]));
 }
 async function loadReview() {
@@ -307,7 +398,7 @@ async function loadReview() {
   setText('reviewText', r.total ? `${r.total} pallets sin validar después de ${r.horas} horas.` + (r.dobles ? ` ${r.dobles} con posible lectura doble, al inicio de la lista.` : '') : 'No hay pallets pendientes de revisar.');
   setText('reviewNote', r.total > r.lista.length ? `Se muestran los primeros ${r.lista.length}.` : '');
   fill('reviewList', r.lista.map(p => [p.pallet, p.gemelos.length ? ['POSIBLE DOBLE', 'k-bad'] : ['SIN VALIDAR', 'k-wait'],
-    [p.gemelos.length ? p.gemelos.join(', ') + ', ya validado' : '', '', 'Se parece a'], [p.cajas, 'n', 'Cajas:'], p.caja, [p.fuc, '', 'FUC'], [dmy(p.desde), '', 'Desde']]));
+    [p.gemelos.length ? p.gemelos.join(', ') + ', ya validado' : '', '', 'Se parece a'], [p.cajas, 'n', 'Cajas:'], p.caja, [p.fuc, '', 'FUC'], [p.linea || '', '', 'Línea:'], [dmy(p.desde), '', 'Desde']]));
 }
 async function loadUsers() {
   people = await call('usuarios', session);
@@ -374,7 +465,7 @@ onSubmit('fMine', async () => {
 // Trae lo que se está viendo. Se llama al abrir una sección, después de guardar y cada minuto.
 async function update() {
   if (!session || document.hidden) return;
-  const mine = session, [note, load] = { Dia: ['dayText', loadDay], Revisar: ['reviewText', loadReview], Usuarios: ['usersText', loadUsers] }[tab] || [];
+  const mine = session, [note, load] = { Observaciones: ['openText', loadOpen], Dia: ['dayText', loadDay], Revisar: ['reviewText', loadReview], Usuarios: ['usersText', loadUsers] }[tab] || [];
   await Promise.all([refresh(), load && load().catch(e => {
     if (session !== mine) return;
     if (message(e).includes('SESION:')) logout();
@@ -403,8 +494,10 @@ $('quick').replaceChildren(...[['Hoy', 0, 0], ['Ayer', -1, -1], ['Últimos 7 dí
 const COLUMNS = [['pallet', 'Pallet', 18], ['resultado', 'Resultado', 14], ['dia', 'Fecha de proceso', 20], ['validado', 'Validado', 17], ['operario', 'Validado por', 20],
   ['cajas', 'Cajas sistema', 17], ['validadas', 'Cajas validadas', 19], ['diferencia', 'Diferencia', 14], ['motivo', 'Qué no coincide', 40], ['observacion', 'Observación', 28],
   ['dobles', 'Posible doble de', 22], ['cambios', 'Cambió en el sistema después de validar', 40], ['enSistema', 'Figura en el sistema', 18], ['estado', 'Estado del pallet', 16],
-  ['caja', 'Tipo de caja', 24], ['marca', 'Marca', 24], ['plu', 'Etiqueta PLU', 14], ['exportador', 'Exportador', 24], ['cliente', 'Cliente', 20], ['destino', 'Destino', 18],
-  ['variedad', 'Variedad', 12], ['calibre', 'Calibre', 10], ['categoria', 'Categoría', 11], ['kilos', 'Kilos', 10], ['fuc', 'FUC', 24]];
+  ['linea', 'Línea', 14], ['caja', 'Tipo de caja', 24], ['marca', 'Marca', 24], ['plu', 'Etiqueta PLU', 14], ['exportador', 'Exportador', 24], ['cliente', 'Cliente', 20], ['destino', 'Destino', 18],
+  ['variedad', 'Variedad', 12], ['calibre', 'Calibre', 10], ['categoria', 'Categoría', 11], ['kilos', 'Kilos', 10], ['fuc', 'FUC', 24], ['trazabilidad', 'Trazabilidad', 24], ['clp', 'CLP', 24]];
+const NOTES = [['pallet', 'Pallet', 18], ['estado', 'Estado', 14], ['motivo', 'Qué se observó', 50], ['nota', 'Nota al observar', 30], ['operario', 'Observó', 22], ['fecha', 'Observada', 17],
+  ['levanto', 'Levantó', 22], ['cuando', 'Levantada', 17], ['solucion', 'Cómo se levantó', 34], ['codigoNuevo', 'Código nuevo', 18], ['notaFinal', 'Nota al levantar', 30]];
 $('excel').addEventListener('click', async () => {
   const btn = $('excel');
   btn.disabled = true; btn.textContent = 'Preparando…'; setText('excelNote', '');
@@ -416,17 +509,21 @@ $('excel').addEventListener('click', async () => {
 });
 async function makeExcel() {
   const r = await call('comparar', session, $('from').value, $('to').value);
-  if (!r.filas.length) return setText('excelNote', ['No hay pallets en esas fechas.', r.aviso].filter(Boolean).join(' '));
-  const rows = r.filas.map(f => COLUMNS.map(([k]) => ['dia', 'validado'].includes(k) ? dmy(f[k]) : f[k]));
+  if (!r.filas.length && !(r.observaciones || []).length) return setText('excelNote', ['No hay pallets en esas fechas.', r.aviso].filter(Boolean).join(' '));
+  // Trazabilidad, CLP y línea solo salen si algún pallet los trae.
+  const cols = COLUMNS.filter(([k]) => !['clp', 'trazabilidad', 'linea'].includes(k) || r.filas.some(f => f[k]));
+  const rows = r.filas.map(f => cols.map(([k]) => ['dia', 'validado'].includes(k) ? dmy(f[k]) : f[k]));
   const count = x => r.filas.filter(f => f.resultado === x).length, sum = k => r.filas.reduce((a, f) => a + (f[k] || 0), 0);
   const both = r.filas.filter(f => f.diferencia !== '');
-  const ok = count('CONFORME'), none = count('SIN VALIDAR');
+  const ok = count('CONFORME'), none = count('SIN VALIDAR'), closed = count('LEVANTADO'), notes = r.observaciones || [];
   const summary = [['Comparación del sistema con lo validado', ''], ['Desde', dmy(r.desde)], ['Hasta', dmy(r.hasta)], ['Creado', r.creado], ['Datos del sistema recibidos', r.excel], ['', ''],
-    ['Pallets', r.filas.length], ['Conformes', ok], ['Observados', r.filas.length - ok - none], ['Sin validar', none], ['Con posible lectura doble', r.filas.filter(f => f.dobles).length], ['', ''],
+    ['Pallets', r.filas.length], ['Conformes', ok], ['Observados', r.filas.length - ok - none - closed], ['Con código cerrado', closed], ['Sin validar', none], ['Con posible lectura doble', r.filas.filter(f => f.dobles).length], ['', ''],
+    ['Observaciones de esas fechas', notes.length], ['Levantadas', notes.filter(n => n.cuando).length], ['Pendientes de levantar', notes.filter(n => !n.cuando).length], ['', ''],
     ['Cajas en el sistema, todos los pallets', sum('cajas')], ['Cajas en el sistema, solo pallets con cajas validadas', both.reduce((a, f) => a + f.cajas, 0)],
     ['Cajas validadas', both.reduce((a, f) => a + f.validadas, 0)], ['Diferencia', both.reduce((a, f) => a + f.diferencia, 0)], ['', ''],
     ['Incluye los pallets procesados o validados en esas fechas.', ''], [r.aviso, '']];
-  const file = xlsx([['Resumen', summary, [58, 22]], ['Pallets', [COLUMNS.map(c => c[1]), ...rows], COLUMNS.map(c => c[2]), true]]);
+  const file = xlsx([['Resumen', summary, [58, 22]], ['Pallets', [cols.map(c => c[1]), ...rows], cols.map(c => c[2]), true],
+    ['Observaciones', [NOTES.map(c => c[1]), ...notes.map(n => NOTES.map(([k]) => ['fecha', 'cuando'].includes(k) ? dmy(n[k]) : n[k]))], NOTES.map(c => c[2]), true]]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = `Comparacion_${r.desde}_a_${r.hasta}.xlsx`;
@@ -483,6 +580,7 @@ async function refresh() {
   }
   if (session !== mine) return;
   freshness(r);
+  setText('pending', r.pendientes || '');
   $('nOk').textContent = r.cuenta.conformes; $('nBad').textContent = r.cuenta.observados;
   $('log').replaceChildren(...(r.ultimos.length ? r.ultimos : [null]).map(u => {
     if (!u) { const li = document.createElement('li'); li.textContent = 'Aún no hay pallets verificados.'; return li; }
@@ -491,7 +589,8 @@ async function refresh() {
 }
 
 document.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', next));
-$('exit').addEventListener('click', () => { next(); logout(); });
+$('code').addEventListener('input', () => { fromList = false; });
+$('exit').addEventListener('click', () => { fromList = false; next(); logout(); });
 setInterval(update, 60000);
 document.addEventListener('visibilitychange', update);   // al volver a la app, se pone al día
 $('see').addEventListener('change', () => { $('pass').type = $('see').checked ? 'text' : 'password'; });
