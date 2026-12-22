@@ -272,22 +272,30 @@ async function readCode(img, sizes) {
   return '';
 }
 function useCode(code) { $('code').value = code; $('fScan').querySelector('button').click(); }
-window.lector = { cargar: loadReader, leer: readCode, usar: useCode };
-$('cam').addEventListener('click', () => loadReader().catch(() => {}));   // se descarga mientras toman la foto
+// La cámara sirve para dos campos: el pallet que se busca y el código nuevo al levantar una observación.
+let scanTo = 'code';
+const scanErr = () => $(scanTo === 'code' ? 'fScan' : 'fCheck').querySelector('.err');
+function gotCode(code) {
+  if (scanTo === 'code') return useCode(code);
+  $('newCode').value = code;   // no guarda: falta que la persona lo revise
+  $('save').focus();
+}
+window.lector = { cargar: loadReader, leer: readCode, usar: gotCode, para: id => { scanTo = id; }, error: scanErr };
+[['cam', 'code'], ['newCam', 'newCode']].forEach(([id, to]) => $(id).addEventListener('click', () => { scanTo = to; loadReader().catch(() => {}); }));   // se descarga mientras toman la foto
 $('photo').addEventListener('change', async () => {
-  const file = $('photo').files[0], err = $('fScan').querySelector('.err');
+  const file = $('photo').files[0], err = scanErr(), cam = $(scanTo === 'code' ? 'cam' : 'newCam');
   if (!file) return;
-  err.hidden = true; $('photo').disabled = true; $('cam').textContent = 'Leyendo la foto…';
+  err.hidden = true; $('photo').disabled = true; cam.textContent = 'Leyendo la foto…';
   let msg = 'No se pudo cargar el lector de fotos. Revisa la señal o escribe el código.';
   try {
     await loadReader();
     msg = 'No se pudo leer la foto. Toma otra o escribe el código.';
     const code = await readCode(await createImageBitmap(file), [2000, 4000]);
     msg = code ? '' : 'No se encontró el código en la foto. Acércate hasta que las barras ocupen casi todo el ancho, sin sombras ni reflejos, y toma otra.';
-    if (code) useCode(code);
+    if (code) gotCode(code);
   } catch (e) { console.error(e); }
   err.textContent = msg; err.hidden = !msg;
-  $('photo').value = ''; $('photo').disabled = false; $('cam').textContent = 'Tomar foto del código';
+  $('photo').value = ''; $('photo').disabled = false; cam.textContent = 'Tomar foto del código';
 });
 
 $('diffList').innerHTML = DIFFS.map(([k, n]) => `<label class="opt"><input type="checkbox" id="d_${k}"><span>${n}</span></label>`).join('');
@@ -421,7 +429,7 @@ function editUser(u) {
   editing = u;
   const me = !!u && u.usuario === people.yo;
   openBox('fUser', 'uDone');
-  $('uTitle').textContent = u ? 'Editar usuario' : 'Crear usuario';
+  $('uTitle').textContent = u ? 'Editar a ' + u.usuario : 'Crear usuario';
   $('uRoles').replaceChildren(...people.roles.map(r => {
     const l = document.createElement('label'), i = document.createElement('input'), n = document.createElement('span'), d = document.createElement('small');
     l.className = 'role'; n.textContent = r.nombre; d.textContent = r.detalle;
@@ -429,17 +437,16 @@ function editUser(u) {
     l.append(i, n, d);
     return l;
   }));
-  $('uName').value = u ? u.nombre : ''; $('uUser').value = u ? u.usuario : ''; $('uUser').disabled = !!u;
+  $('uName').value = u ? u.nombre : ''; $('uAuto').hidden = !!u; setText('uCopied', '');
   $('uActive').checked = !u || u.activo; $('uActiveBox').hidden = !u || me;
-  $('uChangeBox').hidden = !u; $('uPassBox').hidden = !!u;
+  $('uChangeBox').hidden = !u;
   $('uName').focus();
 }
 $('newUser').addEventListener('click', () => editUser(null));
-$('uChange').addEventListener('change', () => { $('uPassBox').hidden = !$('uChange').checked; if ($('uChange').checked) $('uPass').focus(); });
 onSubmit('fUser', async () => {
   const r = await call('cambiarUsuario', session, {
-    nuevo: !editing, usuario: $('uUser').value, nombre: $('uName').value, rol: $('uRoles').querySelector(':checked').value,
-    activo: $('uActive').checked, cambiarClave: $('uChange').checked, clave: $('uPassBox').hidden ? '' : $('uPass').value,
+    nuevo: !editing, usuario: editing ? editing.usuario : '', nombre: $('uName').value, rol: $('uRoles').querySelector(':checked').value,
+    activo: $('uActive').checked, cambiarClave: $('uChange').checked,
   });
   if (editing && editing.usuario === people.yo) $('name').textContent = r.nombre;
   if (r.clave) {
@@ -449,7 +456,18 @@ onSubmit('fUser', async () => {
   update();
 });
 // La contraseña no se queda en la pantalla.
-$('userBox').addEventListener('close', () => { $('uPass').value = ''; $('uDonePass').textContent = ''; });
+$('userBox').addEventListener('close', () => { $('uDonePass').textContent = ''; });
+$('uCopy').addEventListener('click', async () => {
+  const text = `Validar pallets\nUsuario: ${$('uDoneUser').textContent}\nContraseña: ${$('uDonePass').textContent}`;
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); }
+  catch {   // dentro de la página de Google el navegador puede negar el portapapeles
+    const t = document.createElement('textarea');
+    t.value = text; $('uDone').append(t); t.select();
+    ok = document.execCommand('copy'); t.remove();
+  }
+  setText('uCopied', ok ? 'Copiado. Pégalo en un mensaje solo para esa persona.' : 'No se pudo copiar. Anótalos antes de cerrar.');
+});
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
 $('mine').addEventListener('click', () => { openBox('fMine', 'mDone'); showMine(); $('mOld').focus(); });

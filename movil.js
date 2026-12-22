@@ -73,8 +73,9 @@ function cerrarCamara() {
   video = null;
   if ($('live').open) $('live').close();
 }
-async function abrirCamara() {
-  const err = $('fScan').querySelector('.err'), mio = ++turno;
+async function abrirCamara(campo) {
+  window.lector.para(campo);
+  const err = window.lector.error(), mio = ++turno;
   const fallo = m => { cerrarCamara(); err.textContent = m; err.hidden = false; };
   err.hidden = true;
   $('live').showModal();
@@ -112,8 +113,10 @@ async function abrirCamara() {
   }
 }
 if (navigator.mediaDevices?.getUserMedia) {
-  $('openLive').hidden = false;
-  $('openLive').addEventListener('click', abrirCamara);
+  [['openLive', 'code'], ['newLive', 'newCode']].forEach(([boton, campo]) => {
+    $(boton).hidden = false;
+    $(boton).addEventListener('click', () => abrirCamara(campo));
+  });
 }
 $('closeLive').addEventListener('click', cerrarCamara);
 $('live').addEventListener('close', cerrarCamara);
