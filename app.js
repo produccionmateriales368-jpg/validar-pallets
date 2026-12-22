@@ -6,7 +6,8 @@ const FIELDS = [['TIPO_CAJA', 'Tipo de caja'], ['DESTINO', 'Destino'], ['MARCA',
   ['CAJAS', 'Cajas', 1], ['KILOS', 'Kilos del pallet'], ['PLU', 'Etiqueta PLU'], ['CATEGORIA', 'Categoría'], ['ESTADO', 'Estado del pallet'], ['SITUACION', 'Situación']];
 const DIFFS = [['TIPO_CAJA', 'Tipo de caja'], ['DESTINO', 'Destino'], ['MARCA', 'Marca'], ['EXPORTADOR', 'Exportador'], ['CLIENTE', 'Cliente'],
   ['VARIEDAD', 'Variedad'], ['CALIBRE', 'Calibre'], ['CAJAS', 'Cajas'], ['PESO_CAJA', 'Peso'], ['FUC', 'FUC'], ['PLU', 'PLU'], ['DANO', 'Con daño'], ['OTRO', 'Otro']];
-let session = null, current = null, requestId = null;
+const TABS = ['Validar', 'Dia', 'Revisar', 'Excel', 'Usuarios'];
+let people = null, editing = null, session = null, current = null, requestId = null, tab = 'Validar', day = null, filter = '';
 
 // En Google usa el servidor real; en la demostración usa window.demoServer.
 const call = (fn, ...args) => new Promise((ok, fail) => {
@@ -16,6 +17,10 @@ const call = (fn, ...args) => new Promise((ok, fail) => {
 });
 const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
 const setText = (id, t) => { $(id).textContent = t; $(id).hidden = !t; };
+const isoDay = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const today = () => isoDay(new Date());
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return isoDay(d); };
+const dmy = t => t.replace(/^(\d+)-(\d+)-(\d+)/, '$3/$2/$1');
 
 function show(view) {
   VIEWS.forEach(v => $(v).hidden = v !== view);
@@ -26,16 +31,32 @@ function show(view) {
 }
 function logout() {
   session = null;
-  $('work').hidden = $('side').hidden = $('admin').hidden = $('who').hidden = $('mark').hidden = true;
+  $('work').hidden = $('side').hidden = $('who').hidden = $('mark').hidden = $('tabs').hidden = true;
+  TABS.forEach(t => { $('p' + t).hidden = true; });
+  document.body.className = 'out';
   $('login').hidden = false;
   // Otra persona puede entrar en el mismo teléfono.
-  ['log', 'dayList', 'reviewList'].forEach(i => $(i).replaceChildren());
-  ['dayNote', 'reviewNote', 'excelNote'].forEach(i => setText(i, ''));
+  day = people = editing = null; $('find').value = '';
+  document.querySelectorAll('dialog.box[open]').forEach(d => d.close());
+  ['usersList', 'log', 'dayList', 'reviewList', 'filters', 'meter'].forEach(i => $(i).replaceChildren());
+  ['dayNote', 'reviewNote', 'excelNote', 'alert', 'sync', 'dayText'].forEach(i => setText(i, ''));
   $('user').focus();
 }
+// Una sola hora de datos para toda la pantalla.
 function freshness(r) {
-  setText('scanStale', r.aviso);
-  setText('scanFresh', !r.aviso && r.excel ? 'Datos recibidos: ' + r.excel : '');
+  setText('alert', r.aviso);
+  const when = document.createElement('span');
+  when.textContent = ' de las';
+  $('sync').hidden = false;
+  $('sync').replaceChildren(...r.excel ? ['Datos', when, ' ' + (r.excel.startsWith(dmy(today())) ? r.excel.slice(11) : r.excel.slice(11) + ' del ' + r.excel.slice(0, 5))] : ['Datos de ejemplo']);
+  $('sync').classList.toggle('old', !!r.aviso);
+}
+function openTab(name) {
+  tab = name;
+  TABS.forEach(t => { $('p' + t).hidden = t !== name; $('t' + t).setAttribute('aria-selected', t === name); $('t' + t).tabIndex = t === name ? 0 : -1; });
+  window.scrollTo(0, 0);
+  if (name === 'Validar' && !$('scan').hidden) $('code').focus();
+  update();
 }
 function next() {
   ['fScan', 'fCheck'].forEach(f => $(f).reset());
@@ -59,7 +80,7 @@ function onSubmit(id, work) {
         const le = $('fLogin').querySelector('.err');
         le.textContent = 'Tu sesión terminó. Entra otra vez para continuar.'; le.hidden = false;
       } else {
-        err.textContent = /NetworkError|HTTP|conexi/i.test(msg) ? 'Sin conexión: no se confirmó el registro. Revisa la señal y vuelve a intentar.' : msg;
+        err.textContent = /NetworkError|HTTP|conexi/i.test(msg) ? 'Sin conexión: no se confirmó el cambio. Revisa la señal y vuelve a intentar.' : msg;
         err.hidden = false;
       }
     } finally { btn.disabled = false; }
@@ -74,16 +95,18 @@ onSubmit('fLogin', async () => {
   freshness(r);
   $('login').hidden = true;
   $('work').hidden = $('who').hidden = $('mark').hidden = false;
-  $('side').hidden = !r.registrar;
-  document.body.classList.toggle('solo', !r.registrar);
-  $('admin').hidden = !r.admin;
-  if (r.admin) {
-    const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    ['day', 'from', 'to'].forEach(i => { $(i).value = today; });
-    $('seeDay').click();
-  }
+  const side = r.registrar || !!(r.puede && r.puede.verTodo);
+  $('side').hidden = !side;
+  // Lo que no puede hacer cada rol lo rechaza el servidor; aquí solo se oculta.
+  const can = r.puede || { validar: true, verTodo: r.admin, usuarios: false };
+  $('tabs').hidden = !can.verTodo && !can.usuarios;
+  $('tDia').hidden = $('tRevisar').hidden = $('tExcel').hidden = !can.verTodo;
+  $('tUsuarios').hidden = !can.usuarios;
+  $('tValidar').textContent = can.validar ? 'Validar' : 'Buscar';
+  document.body.className = 'in' + (side ? '' : ' solo') + ($('tabs').hidden ? '' : ' boss');
+  ['day', 'from', 'to'].forEach(i => { $(i).value = today(); });
   if (!current) show('scan');   // si la sesión venció a medio llenar, conserva lo escrito
-  refresh();
+  openTab('Validar');
 });
 
 onSubmit('fScan', async () => {
@@ -217,52 +240,184 @@ $('count').addEventListener('input', () => {
   const d = /^\d+$/.test(n) && /^\d+$/.test(total) ? n - total : null;
   $('countNote').textContent = d === null ? '' : `El sistema dice ${total}. ` + (d ? `${d < 0 ? 'Faltan' : 'Sobran'} ${Math.abs(d)}.` : 'Es la misma cantidad.');
 });
-// Botones del administrador: el permiso se comprueba en el servidor en cada pedido.
-function onAdmin(id, note, busy, work) {
-  const btn = $(id), label = btn.textContent;
-  btn.addEventListener('click', async () => {
-    btn.disabled = true; btn.textContent = busy;
-    try { await work(); }
-    catch (e) {
-      const msg = String(e.message || e).replace(/^(Error: )+/, '');
-      if (msg.includes('SESION:')) logout();
-      else setText(note, /NetworkError|HTTP|conexi/i.test(msg) ? 'Sin conexión. Intenta otra vez.' : msg);
-    } finally { btn.disabled = false; btn.textContent = label; }
-  });
+// ---------- Administrador. El permiso se comprueba en el servidor en cada pedido.
+const KIND = { ACTIVO: 'k-ok', CONFORME: 'k-ok', OBSERVADO: 'k-bad', 'NO LEIDO': 'k-bad' };
+const plain = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const message = e => String(e.message || e).replace(/^(Error: )+/, '');
+const clock = () => new Date().toTimeString().slice(0, 5);
+// rows: por cada fila, sus celdas. Una celda es un texto o [texto, clase, título que se muestra en el teléfono].
+function fill(id, rows) {
+  $(id).replaceChildren(...rows.map(cells => {
+    const tr = document.createElement('tr');
+    cells.forEach(cell => {
+      const [t, kind, label] = [].concat(cell), td = tr.insertCell();
+      if (t instanceof Node) { td.append(t); return; }
+      if (/^k-/.test(kind)) { const s = document.createElement('span'); s.className = 'tag ' + kind; s.textContent = t; td.append(s); return; }
+      td.textContent = t;
+      if (kind) td.className = kind;
+      if (label && t !== '') td.dataset.l = label;
+    });
+    return tr;
+  }));
+  $(id).closest('table').hidden = !rows.length;
 }
 function item(left, right, detail) {
   const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('small');
   [left, right].forEach(t => { const x = document.createElement('span'); x.textContent = t; b.append(x); });
+  b.lastChild.className = 'tag ' + (KIND[right] || 'k-wait');
   s.textContent = detail.filter(Boolean).join(' · ');
   li.append(b, s);
   return li;
 }
-const dmy = t => t.replace(/^(\d+)-(\d+)-(\d+)/, '$3/$2/$1');
 
-onAdmin('seeDay', 'dayNote', 'Buscando…', async () => {
-  const r = await call('delDia', session, $('day').value);
-  $('dAll').textContent = r.total; $('dOk').textContent = r.conformes; $('dBad').textContent = r.observados; $('dNone').textContent = r.sinValidar;
-  setText('dayNote', [r.aviso, r.total ? '' : 'No hay pallets de ese día.', r.total > r.lista.length ? `Se muestran ${r.lista.length} de ${r.total}. Descarga el Excel para verlos todos.` : ''].filter(Boolean).join(' '));
-  $('dayList').replaceChildren(...r.lista.map(p => item(p.pallet, p.resultado, [p.cajas === '' ? '' : p.cajas + ' cajas', p.aparecio && p.aparecio.slice(0, 10) > r.dia && 'apareció en la app el ' + dmy(p.aparecio), p.operario, p.motivo])));
-});
-onAdmin('review', 'reviewNote', 'Buscando…', async () => {
+async function loadDay() {
+  const asked = $('day').value;
+  if (!asked) return;
+  if (!day || day.dia !== asked) { day = null; setText('dayText', 'Buscando…'); }
+  const r = await call('delDia', session, asked);
+  if ($('day').value !== asked) return;   // mientras tanto eligió otra fecha
+  day = r;
+  drawDay();
+}
+function drawDay() {
+  const r = day;
+  const groups = [['', 'Leídos', r.total, 'k-all'], ['CONFORME', 'Conformes', r.conformes, 'k-ok'], ['OBSERVADO', 'Observados', r.observados, 'k-bad'], ['SIN VALIDAR', 'Sin validar', r.sinValidar, 'k-wait']];
+  const done = r.total - r.sinValidar;
+  setText('dayText', (r.total ? `${done} de ${r.total} pallets revisados.` : 'No hay pallets de ese día.') + ` Se actualiza sola cada minuto; última vez, ${clock()}.`);
+  $('meter').replaceChildren(...groups.slice(1).filter(g => g[2]).map(g => { const i = document.createElement('i'); i.className = g[3]; i.style.width = 100 * g[2] / r.total + '%'; return i; }));
+  const focused = document.activeElement?.dataset?.f;
+  $('filters').replaceChildren(...groups.map(([key, name, n, kind]) => {
+    const b = document.createElement('button'), x = document.createElement('span');
+    b.type = 'button'; b.className = kind; b.dataset.f = key; b.setAttribute('aria-pressed', filter === key);
+    x.className = 'num'; x.textContent = n;
+    b.append(x, name);
+    b.addEventListener('click', () => { filter = key; if (day) drawDay(); });
+    return b;
+  }));
+  if (focused !== undefined) [...$('filters').children].find(b => b.dataset.f === focused).focus();
+  const words = plain($('find').value.trim());
+  const rows = r.lista.filter(p => (!filter || (filter === 'OBSERVADO' ? KIND[p.resultado] === 'k-bad' : p.resultado === filter))
+    && (!words || plain([p.pallet, p.operario, p.motivo].join(' ')).includes(words)));
+  setText('dayNote', r.total > r.lista.length ? `Se muestran ${r.lista.length} de ${r.total}. Descarga el Excel para verlos todos.` : r.total && !rows.length ? 'Ningún pallet coincide con lo que buscas.' : '');
+  fill('dayList', rows.map(p => [p.pallet, [p.resultado, KIND[p.resultado] || 'k-wait'], [p.cajas, 'n', 'Cajas:'], p.operario,
+    [p.motivo, p.aparecio && p.aparecio.slice(0, 10) > r.dia && 'Apareció en la app el ' + dmy(p.aparecio)].filter(Boolean).join('. ')]));
+}
+async function loadReview() {
   const r = await call('porRevisar', session);
-  setText('reviewNote', r.total ? `${r.total} sin validar después de ${r.horas} horas.` + (r.dobles ? ` ${r.dobles} con posible lectura doble, al inicio de la lista.` : '')
-    + (r.total > r.lista.length ? ` Se muestran ${r.lista.length}.` : '') + (r.aviso ? ' ' + r.aviso : '') : 'No hay pallets pendientes de revisar.');
-  $('reviewList').replaceChildren(...r.lista.map(p => item(p.pallet, p.gemelos.length ? 'POSIBLE DOBLE' : 'SIN VALIDAR',
-    [p.gemelos.length && 'Se parece a ' + p.gemelos.join(', ') + ', ya validado', p.cajas + ' cajas', p.caja, p.fuc && 'FUC ' + p.fuc, 'desde ' + dmy(p.desde)])));
+  setText('reviewText', r.total ? `${r.total} pallets sin validar después de ${r.horas} horas.` + (r.dobles ? ` ${r.dobles} con posible lectura doble, al inicio de la lista.` : '') : 'No hay pallets pendientes de revisar.');
+  setText('reviewNote', r.total > r.lista.length ? `Se muestran los primeros ${r.lista.length}.` : '');
+  fill('reviewList', r.lista.map(p => [p.pallet, p.gemelos.length ? ['POSIBLE DOBLE', 'k-bad'] : ['SIN VALIDAR', 'k-wait'],
+    [p.gemelos.length ? p.gemelos.join(', ') + ', ya validado' : '', '', 'Se parece a'], [p.cajas, 'n', 'Cajas:'], p.caja, [p.fuc, '', 'FUC'], [dmy(p.desde), '', 'Desde']]));
+}
+async function loadUsers() {
+  people = await call('usuarios', session);
+  const on = people.lista.filter(u => u.activo).length;
+  setText('usersText', `${on} ${on === 1 ? 'persona puede' : 'personas pueden'} entrar a la app.`);
+  fill('usersList', people.lista.map(u => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'alt'; b.textContent = 'Editar'; b.setAttribute('aria-label', 'Editar a ' + u.nombre);
+    b.addEventListener('click', () => editUser(u));
+    return [u.nombre + (u.usuario === people.yo ? ' (tú)' : ''), u.activo ? ['ACTIVO', 'k-ok'] : ['SIN ACCESO', 'k-wait'], [u.usuario, '', 'Usuario:'], people.roles.find(r => r.id === u.rol).nombre, [b]];
+  }));
+}
+function openBox(form, done) {
+  $(form).reset(); $(form).querySelector('.err').hidden = true;
+  $(form).hidden = false; $(done).hidden = true;
+  $(form).closest('dialog').showModal();
+}
+function editUser(u) {
+  if (!people) return;
+  editing = u;
+  const me = !!u && u.usuario === people.yo;
+  openBox('fUser', 'uDone');
+  $('uTitle').textContent = u ? 'Editar usuario' : 'Crear usuario';
+  $('uRoles').replaceChildren(...people.roles.map(r => {
+    const l = document.createElement('label'), i = document.createElement('input'), n = document.createElement('span'), d = document.createElement('small');
+    l.className = 'role'; n.textContent = r.nombre; d.textContent = r.detalle;
+    Object.assign(i, { type: 'radio', name: 'rol', value: r.id, required: true, disabled: me, checked: !!u && u.rol === r.id });
+    l.append(i, n, d);
+    return l;
+  }));
+  $('uName').value = u ? u.nombre : ''; $('uUser').value = u ? u.usuario : ''; $('uUser').disabled = !!u;
+  $('uActive').checked = !u || u.activo; $('uActiveBox').hidden = !u || me;
+  $('uChangeBox').hidden = !u; $('uPassBox').hidden = !!u;
+  $('uName').focus();
+}
+$('newUser').addEventListener('click', () => editUser(null));
+$('uChange').addEventListener('change', () => { $('uPassBox').hidden = !$('uChange').checked; if ($('uChange').checked) $('uPass').focus(); });
+onSubmit('fUser', async () => {
+  const r = await call('cambiarUsuario', session, {
+    nuevo: !editing, usuario: $('uUser').value, nombre: $('uName').value, rol: $('uRoles').querySelector(':checked').value,
+    activo: $('uActive').checked, cambiarClave: $('uChange').checked, clave: $('uPassBox').hidden ? '' : $('uPass').value,
+  });
+  if (editing && editing.usuario === people.yo) $('name').textContent = r.nombre;
+  if (r.clave) {
+    $('uDoneName').textContent = r.nombre; $('uDoneUser').textContent = r.usuario; $('uDonePass').textContent = r.clave;
+    $('fUser').hidden = true; $('uDone').hidden = false; $('uDone').querySelector('button').focus();
+  } else $('userBox').close();
+  update();
+});
+// La contraseña no se queda en la pantalla.
+$('userBox').addEventListener('close', () => { $('uPass').value = ''; $('uDonePass').textContent = ''; });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+$('mine').addEventListener('click', () => { openBox('fMine', 'mDone'); showMine(); $('mOld').focus(); });
+const showMine = () => ['mOld', 'mNew', 'mAgain'].forEach(i => { $(i).type = $('mSee').checked ? 'text' : 'password'; });
+$('mSee').addEventListener('change', showMine);
+$('mineBox').addEventListener('close', () => $('fMine').reset());
+onSubmit('fMine', async () => {
+  if ($('mNew').value !== $('mAgain').value) throw new Error('Las contraseñas nuevas no son iguales.');
+  await call('cambiarMiClave', session, $('mOld').value, $('mNew').value);
+  $('fMine').hidden = true; $('mDone').hidden = false; $('mDone').querySelector('button').focus();
 });
 
-const COLUMNS = [['pallet', 'Pallet', 18], ['resultado', 'Resultado', 14], ['dia', 'Fecha de proceso', 17], ['aparecio', 'Apareció en la app', 18], ['validado', 'Validado', 17], ['operario', 'Validado por', 20],
-  ['cajas', 'Cajas sistema', 13], ['validadas', 'Cajas validadas', 14], ['diferencia', 'Diferencia', 11], ['motivo', 'Qué no coincide', 40], ['observacion', 'Observación', 28],
+// Trae lo que se está viendo. Se llama al abrir una sección, después de guardar y cada minuto.
+async function update() {
+  if (!session || document.hidden) return;
+  const mine = session, [note, load] = { Dia: ['dayText', loadDay], Revisar: ['reviewText', loadReview], Usuarios: ['usersText', loadUsers] }[tab] || [];
+  await Promise.all([refresh(), load && load().catch(e => {
+    if (session !== mine) return;
+    if (message(e).includes('SESION:')) logout();
+    else setText(note, /NetworkError|HTTP|conexi/i.test(message(e)) ? 'Sin conexión. Se intentará otra vez en un minuto.' : message(e));
+  })]);
+}
+TABS.forEach(t => {
+  $('t' + t).addEventListener('click', () => openTab(t));
+  $('t' + t).addEventListener('keydown', ev => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
+    if (!step) return;
+    const seen = TABS.filter(x => !$('t' + x).hidden), to = seen[(seen.indexOf(t) + step + seen.length) % seen.length];
+    openTab(to); $('t' + to).focus();
+  });
+});
+$('day').addEventListener('change', update);
+$('find').addEventListener('input', () => { if (day) drawDay(); });
+[['before', -1], ['after', 1]].forEach(([id, n]) => $(id).addEventListener('click', () => { $('day').value = addDays($('day').value || today(), n); update(); }));
+$('quick').replaceChildren(...[['Hoy', 0, 0], ['Ayer', -1, -1], ['Últimos 7 días', -6, 0], ['Últimos 30 días', -29, 0]].map(([name, a, b]) => {
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'alt'; x.textContent = name;
+  x.addEventListener('click', () => { $('from').value = addDays(today(), a); $('to').value = addDays(today(), b); });
+  return x;
+}));
+
+const COLUMNS = [['pallet', 'Pallet', 18], ['resultado', 'Resultado', 14], ['dia', 'Fecha de proceso', 20], ['validado', 'Validado', 17], ['operario', 'Validado por', 20],
+  ['cajas', 'Cajas sistema', 17], ['validadas', 'Cajas validadas', 19], ['diferencia', 'Diferencia', 14], ['motivo', 'Qué no coincide', 40], ['observacion', 'Observación', 28],
   ['dobles', 'Posible doble de', 22], ['cambios', 'Cambió en el sistema después de validar', 40], ['enSistema', 'Figura en el sistema', 18], ['estado', 'Estado del pallet', 16],
   ['caja', 'Tipo de caja', 24], ['marca', 'Marca', 24], ['plu', 'Etiqueta PLU', 14], ['exportador', 'Exportador', 24], ['cliente', 'Cliente', 20], ['destino', 'Destino', 18],
   ['variedad', 'Variedad', 12], ['calibre', 'Calibre', 10], ['categoria', 'Categoría', 11], ['kilos', 'Kilos', 10], ['fuc', 'FUC', 24]];
-onAdmin('excel', 'excelNote', 'Preparando…', async () => {
-  setText('excelNote', '');
+$('excel').addEventListener('click', async () => {
+  const btn = $('excel');
+  btn.disabled = true; btn.textContent = 'Preparando…'; setText('excelNote', '');
+  try { await makeExcel(); }
+  catch (e) {
+    if (message(e).includes('SESION:')) logout();
+    else setText('excelNote', /NetworkError|HTTP|conexi/i.test(message(e)) ? 'Sin conexión. Intenta otra vez.' : message(e));
+  } finally { btn.disabled = false; btn.textContent = 'Descargar Excel'; }
+});
+async function makeExcel() {
   const r = await call('comparar', session, $('from').value, $('to').value);
   if (!r.filas.length) return setText('excelNote', ['No hay pallets en esas fechas.', r.aviso].filter(Boolean).join(' '));
-  const rows = r.filas.map(f => COLUMNS.map(([k]) => ['dia', 'aparecio', 'validado'].includes(k) ? dmy(f[k]) : f[k]));
+  const rows = r.filas.map(f => COLUMNS.map(([k]) => ['dia', 'validado'].includes(k) ? dmy(f[k]) : f[k]));
   const count = x => r.filas.filter(f => f.resultado === x).length, sum = k => r.filas.reduce((a, f) => a + (f[k] || 0), 0);
   const both = r.filas.filter(f => f.diferencia !== '');
   const ok = count('CONFORME'), none = count('SIN VALIDAR');
@@ -270,7 +425,7 @@ onAdmin('excel', 'excelNote', 'Preparando…', async () => {
     ['Pallets', r.filas.length], ['Conformes', ok], ['Observados', r.filas.length - ok - none], ['Sin validar', none], ['Con posible lectura doble', r.filas.filter(f => f.dobles).length], ['', ''],
     ['Cajas en el sistema, todos los pallets', sum('cajas')], ['Cajas en el sistema, solo pallets con cajas validadas', both.reduce((a, f) => a + f.cajas, 0)],
     ['Cajas validadas', both.reduce((a, f) => a + f.validadas, 0)], ['Diferencia', both.reduce((a, f) => a + f.diferencia, 0)], ['', ''],
-    ['Incluye los pallets procesados o validados en esas fechas.', ''], ['Apareció en la app no es la hora exacta de lectura: puede ser más tarde si la computadora estaba apagada.', ''], [r.aviso, '']];
+    ['Incluye los pallets procesados o validados en esas fechas.', ''], [r.aviso, '']];
   const file = xlsx([['Resumen', summary, [58, 22]], ['Pallets', [COLUMNS.map(c => c[1]), ...rows], COLUMNS.map(c => c[2]), true]]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
@@ -278,7 +433,7 @@ onAdmin('excel', 'excelNote', 'Preparando…', async () => {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   setText('excelNote', [`Listo: ${r.filas.length} pallets en el Excel.`, r.aviso].filter(Boolean).join(' '));
-});
+}
 
 // Arma un .xlsx en el teléfono o la computadora: es un zip sin comprimir con hojas XML. Todo va como texto o número, nunca como fórmula.
 function xlsx(sheets) {
@@ -318,15 +473,17 @@ function xlsx(sheets) {
 }
 
 async function refresh() {
-  if (!session || $('side').hidden) return;
+  if (!session) return;
+  const mine = session;
   let r;
   try { r = await call('resumen', session); }
-  catch (e) { return setText('alert', 'No se pudieron actualizar los últimos registros.'); }
-  const c = r.cuenta;
-  $('nOk').textContent = c.conformes; $('nBad').textContent = c.observados;
-  $('nAll').textContent = c.total;
-  setText('alert', r.aviso);
-  $('fresh').textContent = r.excel ? 'Datos recibidos: ' + r.excel : 'Usando datos de ejemplo';
+  catch (e) {
+    if (session === mine) setText('alert', 'No se pudo actualizar. Lo que ves puede no estar al día.');
+    return;
+  }
+  if (session !== mine) return;
+  freshness(r);
+  $('nOk').textContent = r.cuenta.conformes; $('nBad').textContent = r.cuenta.observados;
   $('log').replaceChildren(...(r.ultimos.length ? r.ultimos : [null]).map(u => {
     if (!u) { const li = document.createElement('li'); li.textContent = 'Aún no hay pallets verificados.'; return li; }
     return item(u.pallet, u.resultado, [u.motivo, u.operario, u.fecha]);
@@ -335,7 +492,8 @@ async function refresh() {
 
 document.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', next));
 $('exit').addEventListener('click', () => { next(); logout(); });
-setInterval(refresh, 60000);
+setInterval(update, 60000);
+document.addEventListener('visibilitychange', update);   // al volver a la app, se pone al día
 $('see').addEventListener('change', () => { $('pass').type = $('see').checked ? 'text' : 'password'; });
 $('user').focus();
 }

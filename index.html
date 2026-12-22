@@ -13,21 +13,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#41651f,#16210c);--ink:#fff;--label:light-dark(#fff,#10160b);--text:light-dark(#1b2413,#eef3e8);--soft:light-dark(#56624a,#aebaa1);--line:light-dark(#d3dbc9,#38452c);--btn:light-dark(#41651f,#fdd35c);--btnt:light-dark(#fff,#1b1a08);--ok:#087443;--bad:#b3261e;--warn:light-dark(#ffe69a,#5a4300)}
+:root{color-scheme:light dark;--green:light-dark(#41651f,#2b4413);--bg:light-dark(#eff3e6,#0f150a);--ink:light-dark(#1b2413,#eef3e8);--label:light-dark(#fff,#1a2312);--text:light-dark(#1b2413,#eef3e8);--soft:light-dark(#56624a,#aebaa1);--line:light-dark(#d3dbc9,#38452c);--btn:light-dark(#41651f,#fdd35c);--btnt:light-dark(#fff,#1b1a08);--ok:#087443;--bad:#b3261e;--warn:light-dark(#ffe69a,#5a4300);--okt:light-dark(#087443,#6fd6a3);--badt:light-dark(#b3261e,#ff9d94);--wait:light-dark(#d67c25,#f0a050)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Barlow,Arial,sans-serif}
 [hidden]{display:none!important}
-header{background:#fff;color:#1b2413;margin-bottom:20px;border-bottom:5px solid #d67c25}
-header>div{display:flex;gap:12px;align-items:center;max-width:1080px;margin:auto;padding:10px 16px}
-header img{height:52px;flex:none}header h1{flex:1;color:#41651f}#who{text-align:right;line-height:1.2}
+body.out{background:var(--green)}
+header{background:#fff;color:#1b2413;border-bottom:5px solid #d67c25}body.in.boss header{border-bottom:0}
+.bar{display:flex;gap:12px;align-items:center;max-width:1560px;margin:auto;padding:10px 24px}
+header img{height:52px;flex:none}header h1{flex:1;color:#41651f}#who{display:flex;gap:18px;align-items:center;text-align:right;line-height:1.25}
+#sync{font-weight:600;font-size:16px;padding:6px 12px;border-radius:20px;background:#e6eed9;color:#2f4a16}#sync.old{background:#ffe69a;color:#4a3700}
+#tabs{background:var(--green);border-bottom:5px solid #d67c25;position:sticky;top:0;z-index:2}#tabs .bar{gap:4px;padding-block:0}
+#tabs button{width:auto;min-height:58px;padding:8px 24px;border-radius:0;background:none;color:#fff;font-size:19px;border-bottom:5px solid transparent;margin-bottom:-5px}
+#tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);border-color:var(--bg)}#tabs button:hover:not([aria-selected=true]){background:#ffffff1f}#tabs :focus-visible{outline-color:#fff;outline-offset:-5px}#tabs [aria-selected=true]:focus-visible{outline-color:#1769e0}
+body:has(#setup:not([hidden])) :is(#tabs,.panel){display:none}
 #login{padding:0;overflow:hidden;background:#fff;color:#1b2413;--soft:#56624a;--btn:#41651f;--btnt:#fff;--warn:#ffe69a;--text:#1b2413}
 #login .photo{display:block;width:100%;height:auto}#login .logo{display:block;width:210px;height:auto;margin:18px auto 4px}#login form{padding:14px 22px 22px}
 h1,h2,.code,.num{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;line-height:1.05;margin:0}
 h1{font-size:34px}h2{font-size:26px}
-main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;max-width:1080px;margin:auto;padding:0 16px 40px;align-items:start}
-.label{background:var(--label);color:var(--text);border-radius:6px;padding:22px;box-shadow:0 3px 0 #0003}
-.wide{grid-column:1/-1;max-width:440px;width:100%;margin:auto}
+main{max-width:1560px;margin:auto;padding:24px 24px 48px}
+.label{background:var(--label);color:var(--text);border-radius:6px;padding:24px;box-shadow:0 1px 3px #0003}
+.wide{max-width:440px;width:100%;margin:auto}
+.pair{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:start}
+.head{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between;margin-bottom:20px}.head h2{font-size:38px}.head p{margin:4px 0 0;color:var(--soft)}
+.pick{display:flex;gap:8px;align-items:end}.pick input{width:190px}.pick button{width:54px;padding:0;font-size:24px}
 label,legend{display:block;font-weight:600;margin:0 0 6px;padding:0}
 input[type=text],input[type=password],input[type=date],textarea{width:100%;min-height:54px;padding:10px 12px;font:600 20px Barlow,Arial,sans-serif;color:inherit;background:transparent;border:2px solid var(--soft);border-radius:4px}
 textarea{font-size:17px;font-weight:500}
@@ -61,28 +70,58 @@ fieldset{border:0;padding:0}
 .res .num{font-size:60px}.res p{font-size:20px;margin:8px 0 20px}
 .res button{background:#fff;color:#1a1510}
 .err,.note{background:var(--warn);color:var(--text);padding:10px 12px;border-radius:4px;margin:0 0 16px}
-dl{align-items:end;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}dt{font-size:15px;color:var(--soft)}dd{margin:0;font-size:36px}
+dl{align-items:end;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px}dt{font-size:15px;color:var(--soft)}dd{margin:0;font-size:36px}
 ul{list-style:none;margin:8px 0 0;padding:0}li{border-top:1px solid var(--line);padding:9px 0}
 li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-weight:600}small{font-size:15px;color:var(--soft);display:block}
 .more{margin-top:26px}.gap{margin-top:12px}.row{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:end}
 .four{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:480px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}.dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}#admin h2+.row{margin-top:10px}#dayList,#reviewList{max-height:420px;overflow:auto}
-.solo #work{grid-column:1/-1;width:100%;max-width:640px;margin:auto}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}h1{font-size:27px}}
+#meter{display:flex;gap:3px;height:22px;border-radius:4px;overflow:hidden;background:var(--line);margin-bottom:16px}#meter i{flex:0 1 auto;min-width:0}
+.k-ok{--k:var(--okt)}.k-bad{--k:var(--badt)}.k-wait{--k:var(--wait)}.k-all{--k:var(--ink)}#meter i{background:var(--k)}
+#filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+#filters button{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;padding:12px 18px;text-align:left;background:var(--label);color:var(--text);border:2px solid var(--line);font-size:18px}
+#filters .num{font-size:46px;color:var(--k)}#filters button[aria-pressed=true]{border-color:var(--k);box-shadow:inset 0 0 0 1px var(--k)}
+.find{max-width:360px;margin-bottom:14px}.find input{min-height:48px;font-size:18px}
+table.list{width:100%;border-collapse:collapse}.list th{text-align:left;font-weight:600;font-size:16px;color:var(--soft);padding:8px 14px 10px 0;border-bottom:2px solid var(--line)}
+.list td{padding:12px 14px 12px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}.list td:first-child{font-weight:600;font-size:19px;white-space:nowrap}.list .n{text-align:right;padding-right:32px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;white-space:nowrap;font-weight:600;font-size:15px;line-height:1.2;padding:4px 10px;border-radius:4px;border:2px solid var(--k);color:var(--text)}.tag.k-ok,.tag.k-bad{color:var(--k)}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.quick button{width:auto;min-height:44px;padding:6px 16px;font-size:17px}
+.dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}.gap{margin:16px 0 0}
+.plain{margin:14px 0 0;padding:0}.plain li{padding:11px 0}
+.solo.in .pair{grid-template-columns:minmax(0,640px);justify-content:center}
+.fit{width:auto}.list td button{width:auto;min-height:44px;padding:6px 18px;font-size:17px}#usersList td{vertical-align:middle}
+.box{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:24px;border:0;border-radius:6px;background:var(--label);color:var(--text)}.box::backdrop{background:#0009}.box h2{margin-bottom:16px}
+.role{display:grid;grid-template-columns:22px 1fr;gap:2px 12px;align-items:center;padding:10px 12px;margin:0 0 8px;border:2px solid var(--line);border-radius:4px;cursor:pointer}.role input{width:22px;height:22px;margin:0;grid-row:span 2}.role:has(:checked){border-color:var(--btn)}
+.box .see{margin:0 0 8px}.box .see+.see{margin-bottom:12px}.box div>.see{margin:4px 0 0}input:disabled{opacity:.6}
+.keys{grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 20px}.keys dd{font:600 26px Barlow,Arial,sans-serif;user-select:all;overflow-wrap:anywhere}
+@media(max-width:820px){.pair{grid-template-columns:minmax(0,1fr);gap:16px}h1{font-size:27px}.bar{padding:8px 16px}main{padding:16px 16px 40px}.label{padding:20px}.state{margin:-20px -20px 18px}
+.in header img{height:40px}.in header h1{font-size:0}#who{gap:10px;flex:1;justify-content:flex-end}#name{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sync{font-size:14px;padding:5px 9px;flex:none}#exit,#mine{flex:none}#sync span{display:none}
+#tabs .bar{padding:0;gap:0}#tabs button{flex:1 1 auto;padding:6px 3px;font-size:15px;line-height:1.15}
+.head h2{font-size:32px}.pick{width:100%}.pick>div{flex:1}.pick input{width:100%}#filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#filters button{padding:8px 12px;font-size:16px}#filters .num{font-size:34px}.find{max-width:none}
+.list thead{display:none}.list tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}.list td{padding:0;border:0;color:var(--soft);font-size:16px}.list td:empty{display:none}
+.list td:first-child{flex:1 1 auto;color:var(--text)}.list td:nth-child(2){color:var(--text)}.list td:nth-child(3){flex-basis:100%}.list .n{text-align:left;padding:0}.list td[data-l]::before{content:attr(data-l) ' '}}
 #live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
 #live[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 #live video{width:100%;height:100%;object-fit:cover}#live div{padding:14px 16px 20px}#live p{margin:0 0 12px;text-align:center}
 #live button{background:#fff;color:#1b2413}#openLive{margin-top:12px}#install{margin-top:12px}
 </style>
 </head>
-<body>
+<body class="out">
 <header>
-  <div>
+  <div class="bar">
     <img id="mark" src="marca.png" alt="Torre Blanca" hidden>
     <h1>Validar pallets</h1>
-    <span id="who" hidden><span id="name"></span><br><button class="link" id="exit" type="button">Salir</button></span>
+    <div id="who" hidden><span id="sync" role="status" hidden></span><span id="name"></span><button class="link" id="mine" type="button">Contraseña</button><button class="link" id="exit" type="button">Salir</button></div>
   </div>
 </header>
+<nav id="tabs" hidden><div class="bar" role="tablist" aria-label="Secciones">
+  <button type="button" role="tab" id="tValidar" aria-controls="pValidar">Validar</button>
+  <button type="button" role="tab" id="tDia" aria-controls="pDia">Leído en el día</button>
+  <button type="button" role="tab" id="tRevisar" aria-controls="pRevisar">Por revisar</button>
+  <button type="button" role="tab" id="tExcel" aria-controls="pExcel">Excel</button>
+  <button type="button" role="tab" id="tUsuarios" aria-controls="pUsuarios">Usuarios</button>
+</div></nav>
 <main>
+  <p class="note" id="alert" role="status" hidden></p>
   <section class="label wide" id="login">
     <img class="logo" src="logo.png" alt="Procesadora Torre Blanca" width="420" height="347">
     <form id="fLogin">
@@ -108,6 +147,7 @@ li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-w
     </form>
   </section>
 
+  <div class="panel pair" id="pValidar" hidden>
   <div id="work" hidden>
     <section class="label" id="scan">
       <form id="fScan">
@@ -119,8 +159,6 @@ li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-w
         <button type="button" class="alt" id="openLive" hidden>Escanear con la cámara</button>
         <input id="photo" type="file" accept="image/*" capture="environment">
         <label class="cam" for="photo" id="cam">Tomar foto del código</label>
-        <p class="note" id="scanStale" hidden></p>
-        <small id="scanFresh"></small>
       </form>
     </section>
 
@@ -159,34 +197,91 @@ li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-w
 
   <section class="label" id="side" hidden>
     <h2>Hoy</h2>
-    <dl><div><dt>Conformes</dt><dd class="num" id="nOk">0</dd></div><div><dt>Observados</dt><dd class="num" id="nBad">0</dd></div><div><dt>Total guardado</dt><dd class="num" id="nAll">0</dd></div></dl>
-    <p class="note" id="alert" hidden></p>
-    <small id="fresh"></small>
-    <h2 style="margin-top:22px">Últimos registros</h2>
+    <dl><div><dt>Conformes</dt><dd class="num" id="nOk">0</dd></div><div><dt>Observados</dt><dd class="num" id="nBad">0</dd></div></dl>
+    <h2>Últimos registros</h2>
     <ul id="log"></ul>
   </section>
+  </div>
 
-  <section class="label wide" id="admin" hidden>
-    <h2>Leído en el día</h2>
-    <div class="row"><div><label for="day">Fecha de proceso</label><input id="day" type="date"></div><button type="button" class="alt" id="seeDay">Ver</button></div>
-    <dl class="four"><div><dt>Leídos</dt><dd class="num" id="dAll">0</dd></div><div><dt>Conformes</dt><dd class="num" id="dOk">0</dd></div><div><dt>Observados</dt><dd class="num" id="dBad">0</dd></div><div><dt>Sin validar</dt><dd class="num" id="dNone">0</dd></div></dl>
-    <p class="note" id="dayNote" role="status" hidden></p>
-    <ul id="dayList"></ul>
-    <h2 class="more">Por revisar</h2>
-    <small>Pallets que figuran en el sistema y nadie ha validado.</small>
-    <button type="button" class="alt gap" id="review">Ver pallets por revisar</button>
-    <p class="note gap" id="reviewNote" role="status" hidden></p>
-    <ul id="reviewList"></ul>
-    <h2 class="more">Comparar en Excel</h2>
-    <small>Sistema contra validado, máximo 31 días.</small>
-    <div class="dates gap"><div><label for="from">Desde</label><input id="from" type="date"></div><div><label for="to">Hasta</label><input id="to" type="date"></div></div>
-    <button type="button" class="gap" id="excel">Descargar Excel</button>
-    <p class="note gap" id="excelNote" role="status" hidden></p>
+  <section class="panel" id="pDia" role="tabpanel" aria-labelledby="tDia" hidden>
+    <div class="head"><div><h2>Leído en el día</h2><p id="dayText"></p></div>
+      <div class="pick"><button type="button" class="alt" id="before" aria-label="Día anterior">‹</button><div><label for="day">Fecha de proceso</label><input id="day" type="date"></div><button type="button" class="alt" id="after" aria-label="Día siguiente">›</button></div></div>
+    <div id="meter" aria-hidden="true"></div>
+    <div id="filters" role="group" aria-label="Mostrar"></div>
+    <div class="label">
+      <div class="find"><label for="find">Buscar en la lista</label><input id="find" type="text" autocomplete="off" spellcheck="false" placeholder="Código, persona o motivo"></div>
+      <p class="note" id="dayNote" role="status" hidden></p>
+      <table class="list" id="dayTable"><thead><tr><th>Pallet</th><th>Resultado</th><th class="n">Cajas</th><th>Validado por</th><th>Detalle</th></tr></thead><tbody id="dayList"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel" id="pRevisar" role="tabpanel" aria-labelledby="tRevisar" hidden>
+    <div class="head"><div><h2>Por revisar</h2><p id="reviewText">Pallets que figuran en el sistema y nadie ha validado.</p></div></div>
+    <div class="label">
+      <p class="note" id="reviewNote" role="status" hidden></p>
+      <table class="list" id="reviewTable"><thead><tr><th>Pallet</th><th>Aviso</th><th>Se parece a</th><th class="n">Cajas</th><th>Tipo de caja</th><th>FUC</th><th>En la app desde</th></tr></thead><tbody id="reviewList"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel" id="pExcel" role="tabpanel" aria-labelledby="tExcel" hidden>
+    <div class="head"><div><h2>Comparar en Excel</h2><p>El sistema contra lo validado, hasta 31 días por vez.</p></div></div>
+    <div class="pair">
+      <div class="label">
+        <div class="quick" id="quick" role="group" aria-label="Fechas rápidas"></div>
+        <div class="dates"><div><label for="from">Desde</label><input id="from" type="date"></div><div><label for="to">Hasta</label><input id="to" type="date"></div></div>
+        <button type="button" id="excel">Descargar Excel</button>
+        <p class="note gap" id="excelNote" role="status" hidden></p>
+      </div>
+      <div class="label"><h2>Qué trae el archivo</h2>
+        <ul class="plain"><li><b>Resumen</b><small>Pallets conformes, observados y sin validar, y la diferencia total de cajas.</small></li>
+        <li><b>Pallets</b><small>Una fila por pallet: cajas del sistema, cajas validadas, qué no coincide y quién lo validó.</small></li>
+        <li><b>Fechas</b><small>Incluye los pallets procesados o validados en esos días.</small></li></ul></div>
+    </div>
+  </section>
+
+  <section class="panel" id="pUsuarios" role="tabpanel" aria-labelledby="tUsuarios" hidden>
+    <div class="head"><div><h2>Usuarios</h2><p id="usersText"></p></div><button type="button" class="fit" id="newUser">Crear usuario</button></div>
+    <div class="label">
+      <table class="list" id="usersTable"><thead><tr><th>Nombre</th><th>Estado</th><th>Usuario</th><th>Rol</th><th></th></tr></thead><tbody id="usersList"></tbody></table>
+    </div>
   </section>
 </main>
 <dialog id="live" aria-label="Escanear con la cámara">
   <video id="video" playsinline muted></video>
   <div><p>Acerca la cámara hasta que las barras ocupen casi todo el ancho.</p><button type="button" id="closeLive">Cancelar</button></div>
+</dialog>
+
+<dialog class="box" id="userBox" aria-labelledby="uTitle">
+  <form id="fUser">
+    <h2 id="uTitle"></h2>
+    <div><label for="uName">Nombre y apellido</label><input id="uName" type="text" maxlength="60" autocomplete="off" required></div>
+    <div><label for="uUser">Usuario para entrar</label><input id="uUser" type="text" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Por ejemplo: mlopez" required></div>
+    <fieldset><legend>Rol</legend><div id="uRoles"></div></fieldset>
+    <label class="see" id="uActiveBox"><input type="checkbox" id="uActive"> Puede entrar a la app</label>
+    <label class="see" id="uChangeBox"><input type="checkbox" id="uChange"> Ponerle una contraseña nueva</label>
+    <div id="uPassBox"><label for="uPass">Contraseña</label><input id="uPass" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false"><small>8 o más caracteres, con letras y números. Déjala vacía para crear una automática.</small></div>
+    <p class="err" role="alert" hidden></p>
+    <div class="two"><button type="button" class="alt" data-close>Cancelar</button><button>Guardar</button></div>
+  </form>
+  <div id="uDone" hidden>
+    <h2>Usuario listo</h2>
+    <p>Entrega estos datos a <b id="uDoneName"></b>. La contraseña no se podrá volver a ver.</p>
+    <dl class="keys"><div><dt>Usuario</dt><dd id="uDoneUser"></dd></div><div><dt>Contraseña</dt><dd id="uDonePass"></dd></div></dl>
+    <button type="button" data-close>Listo, ya la anoté</button>
+  </div>
+</dialog>
+
+<dialog class="box" id="mineBox" aria-labelledby="mTitle">
+  <form id="fMine">
+    <h2 id="mTitle">Cambiar mi contraseña</h2>
+    <div><label for="mOld">Contraseña actual</label><input id="mOld" type="password" autocomplete="current-password" maxlength="60" required></div>
+    <div><label for="mNew">Contraseña nueva</label><input id="mNew" type="password" autocomplete="new-password" maxlength="60" required><small>8 o más caracteres, con letras y números.</small></div>
+    <div><label for="mAgain">Repite la contraseña nueva</label><input id="mAgain" type="password" autocomplete="new-password" maxlength="60" required>
+    <label class="see"><input type="checkbox" id="mSee"> Mostrar contraseñas</label></div>
+    <p class="err" role="alert" hidden></p>
+    <div class="two"><button type="button" class="alt" data-close>Cancelar</button><button>Cambiar</button></div>
+  </form>
+  <div id="mDone" hidden><h2>Contraseña cambiada</h2><p>Úsala la próxima vez que entres. Si tenías la app abierta en otro equipo, ahí tendrás que entrar otra vez.</p><button type="button" data-close>Listo</button></div>
 </dialog>
 <script src="app.js"></script>
 <script src="movil.js"></script>
