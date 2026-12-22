@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Validar pallets</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#41651f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#41651f,#16210c);--ink:#fff;--label:light-dark(#fff,#10160b);--text:light-dark(#1b2413,#eef3e8);--soft:light-dark(#56624a,#aebaa1);--line:light-dark(#d3dbc9,#38452c);--btn:light-dark(#41651f,#fdd35c);--btnt:light-dark(#fff,#1b1a08);--ok:#087443;--bad:#b3261e;--warn:light-dark(#ffe69a,#5a4300)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Barlow,Arial,sans-serif}
+[hidden]{display:none!important}
+header{background:#fff;color:#1b2413;margin-bottom:20px;border-bottom:5px solid #d67c25}
+header>div{display:flex;gap:12px;align-items:center;max-width:1080px;margin:auto;padding:10px 16px}
+header img{height:52px;flex:none}header h1{flex:1;color:#41651f}#who{text-align:right;line-height:1.2}
+#login{padding:0;overflow:hidden;background:#fff;color:#1b2413;--soft:#56624a;--btn:#41651f;--btnt:#fff;--warn:#ffe69a;--text:#1b2413}
+#login .photo{display:block;width:100%;height:auto}#login .logo{display:block;width:210px;height:auto;margin:18px auto 4px}#login form{padding:14px 22px 22px}
+h1,h2,.code,.num{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:26px}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;max-width:1080px;margin:auto;padding:0 16px 40px;align-items:start}
+.label{background:var(--label);color:var(--text);border-radius:6px;padding:22px;box-shadow:0 3px 0 #0003}
+.wide{grid-column:1/-1;max-width:440px;width:100%;margin:auto}
+label,legend{display:block;font-weight:600;margin:0 0 6px;padding:0}
+input[type=text],input[type=password],textarea{width:100%;min-height:54px;padding:10px 12px;font:600 20px Barlow,Arial,sans-serif;color:inherit;background:transparent;border:2px solid var(--soft);border-radius:4px}
+textarea{font-size:17px;font-weight:500}
+button{min-height:54px;padding:10px 20px;border:0;border-radius:4px;background:var(--btn);color:var(--btnt);font:600 19px Barlow,Arial,sans-serif;cursor:pointer;width:100%}
+button.alt{background:transparent;color:inherit;border:2px solid currentColor}
+button.link{width:auto;min-height:44px;background:none;color:inherit;text-decoration:underline;font-size:16px;padding:4px 0}
+button:disabled{opacity:.55;cursor:wait}
+.cam{display:none;place-items:center;min-height:54px;margin:12px 0 0;border:2px solid currentColor;border-radius:4px;font-size:19px;cursor:pointer}
+@media(any-pointer:coarse){.cam{display:grid}}
+#photo{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}#photo:focus-visible+.cam{outline:3px solid #1769e0;outline-offset:2px}#photo:disabled+.cam{opacity:.55}
+:focus-visible{outline:3px solid #1769e0;outline-offset:2px}
+#fScan .note{margin:16px 0 0}#fScan small{margin-top:12px}form>div,form>fieldset{margin:0 0 16px}#diffs{margin-top:16px}
+fieldset{border:0;padding:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opt{position:relative;margin:0}.opt input{position:absolute;opacity:0;inset:0;pointer-events:none}
+.opt span{display:grid;place-items:center;min-height:54px;border:2px solid var(--soft);border-radius:4px;font-size:18px;cursor:pointer}
+.opt input:checked+span{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+.opt input:focus-visible+span{outline:3px solid #1769e0;outline-offset:2px}
+.code{font-size:44px;overflow-wrap:anywhere}
+.bars{height:46px;margin:0 0 8px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px,currentColor 5px 6px,transparent 6px 10px,currentColor 10px 14px,transparent 14px 17px)}
+.state{margin:-22px -22px 18px;padding:16px 22px;border-radius:6px 6px 0 0;color:#fff;background:var(--bad)}.state.ok{background:var(--ok)}.state.late{background:#fdd35c;color:#1b1a08}
+.state .num{font-size:44px}.state p{margin:4px 0 0}
+#tarja{border:2px solid currentColor;margin-bottom:18px}#tarja .code{padding:12px;text-align:center}
+#cData{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;background:currentColor;border-top:2px solid currentColor}
+#cData div{grid-column:span 3;background:var(--label);padding:8px 10px;font-size:19px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+#cData div.big{grid-column:span 2;font-size:28px}#cData div.full{grid-column:1/-1}
+#cData small{font-weight:500;line-height:1.3}
+#cLines table{width:100%;border-collapse:collapse;border-top:2px solid currentColor}#cLines th,#cLines td{text-align:left;padding:6px 10px;border-top:1px solid var(--line)}
+.res{color:#fff;background:var(--bad)}.res.ok{background:var(--ok)}
+.res .num{font-size:60px}.res p{font-size:20px;margin:8px 0 20px}
+.res button{background:#fff;color:#1a1510}
+.err,.note{background:var(--warn);color:var(--text);padding:10px 12px;border-radius:4px;margin:0 0 16px}
+dl{align-items:end;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}dt{font-size:15px;color:var(--soft)}dd{margin:0;font-size:36px}
+ul{list-style:none;margin:8px 0 0;padding:0}li{border-top:1px solid var(--line);padding:9px 0}
+li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-weight:600}small{font-size:15px;color:var(--soft);display:block}
+.solo #work{grid-column:1/-1;width:100%;max-width:640px;margin:auto}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}h1{font-size:27px}}
+#live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
+#live[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+#live video{width:100%;height:100%;object-fit:cover}#live div{padding:14px 16px 20px}#live p{margin:0 0 12px;text-align:center}
+#live button{background:#fff;color:#1b2413}#openLive{margin-top:12px}#install{margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <img id="mark" src="marca.png" alt="Torre Blanca" hidden>
+    <h1>Validar pallets</h1>
+    <span id="who" hidden><span id="name"></span><br><button class="link" id="exit" type="button">Salir</button></span>
+  </div>
+</header>
+<main>
+  <section class="label wide" id="login">
+    <img class="logo" src="logo.png" alt="Procesadora Torre Blanca" width="420" height="347">
+    <form id="fLogin">
+      <div><label for="pin">Tu PIN de 6 números</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required></div>
+      <p class="err" role="alert" hidden></p>
+      <button>Entrar</button>
+      <button type="button" class="alt" id="install" hidden>Instalar en este teléfono</button>
+    </form>
+  </section>
+
+  <section class="label wide" id="setup" hidden>
+    <h2>Conectar este teléfono</h2>
+    <p>Pide el enlace para teléfonos a tu supervisor. Ábrelo o pégalo aquí. Solo se hace una vez.</p>
+    <form id="fSetup">
+      <div><label for="link">Enlace para teléfonos</label>
+      <input id="link" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+      <p class="err" id="setupErr" role="alert" hidden></p>
+      <button>Conectar</button>
+    </form>
+  </section>
+
+  <div id="work" hidden>
+    <section class="label" id="scan">
+      <form id="fScan">
+        <div class="bars" aria-hidden="true"></div>
+        <div><label for="code">Escanea o escribe el código de la tarja</label>
+        <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div>
+        <p class="err" role="alert" hidden></p>
+        <button>Buscar pallet</button>
+        <button type="button" class="alt" id="openLive" hidden>Escanear con la cámara</button>
+        <input id="photo" type="file" accept="image/*" capture="environment">
+        <label class="cam" for="photo" id="cam">Tomar foto del código</label>
+        <p class="note" id="scanStale" hidden></p>
+        <small id="scanFresh"></small>
+      </form>
+    </section>
+
+    <section class="label" id="check" hidden>
+      <div class="state" id="cState" role="status"><div class="num" id="cTitle"></div><p id="cText"></p></div>
+      <div id="tarja">
+        <div class="code" id="cPallet"></div>
+        <div id="cData"></div>
+        <div class="scroll" id="cLines" hidden><table><thead><tr><th>FUC</th><th>Calibre</th><th>Cajas</th><th>Kilos</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <p class="note" id="cStale" hidden></p>
+      <p class="note" id="cPrev" hidden></p>
+      <form id="fCheck">
+        <div id="ask">
+          <fieldset><legend>¿El pallet coincide con estos datos?</legend>
+            <div class="two">
+              <label class="opt"><input type="radio" name="cond" id="good" value="1"><span>Sí, todo</span></label>
+              <label class="opt"><input type="radio" name="cond" id="harm" value="0"><span>No coincide</span></label>
+            </div>
+          </fieldset>
+          <fieldset id="diffs" hidden><legend>¿Qué no coincide?</legend><div class="two" id="diffList"></div></fieldset>
+        </div>
+        <div id="obsBox"><label for="obs">Observación (opcional)</label><textarea id="obs" rows="2" maxlength="300"></textarea></div>
+        <p class="err" role="alert" hidden></p>
+        <div class="two" id="actions"><button type="button" class="alt" id="back" data-next>Volver</button><button id="save">Guardar</button></div>
+      </form>
+    </section>
+
+    <section class="label res" id="result" role="status" hidden>
+      <div class="num" id="rTitle"></div><p id="rText"></p>
+      <button type="button" data-next id="next">Siguiente pallet</button>
+    </section>
+  </div>
+
+  <section class="label" id="side" hidden>
+    <h2>Hoy</h2>
+    <dl><div><dt>Conformes</dt><dd class="num" id="nOk">0</dd></div><div><dt>Observados</dt><dd class="num" id="nBad">0</dd></div><div><dt>Total guardado</dt><dd class="num" id="nAll">0</dd></div></dl>
+    <p class="note" id="alert" hidden></p>
+    <small id="fresh"></small>
+    <h2 style="margin-top:22px">Últimos registros</h2>
+    <ul id="log"></ul>
+  </section>
+</main>
+<dialog id="live" aria-label="Escanear con la cámara">
+  <video id="video" playsinline muted></video>
+  <div><p>Acerca la cámara hasta que las barras ocupen casi todo el ancho.</p><button type="button" id="closeLive">Cancelar</button></div>
+</dialog>
+<script src="app.js"></script>
+<script src="movil.js"></script>
+</body>
+</html>
