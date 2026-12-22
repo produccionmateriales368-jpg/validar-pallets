@@ -29,7 +29,7 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;max
 .label{background:var(--label);color:var(--text);border-radius:6px;padding:22px;box-shadow:0 3px 0 #0003}
 .wide{grid-column:1/-1;max-width:440px;width:100%;margin:auto}
 label,legend{display:block;font-weight:600;margin:0 0 6px;padding:0}
-input[type=text],input[type=password],textarea{width:100%;min-height:54px;padding:10px 12px;font:600 20px Barlow,Arial,sans-serif;color:inherit;background:transparent;border:2px solid var(--soft);border-radius:4px}
+input[type=text],input[type=password],input[type=date],textarea{width:100%;min-height:54px;padding:10px 12px;font:600 20px Barlow,Arial,sans-serif;color:inherit;background:transparent;border:2px solid var(--soft);border-radius:4px}
 textarea{font-size:17px;font-weight:500}
 button{min-height:54px;padding:10px 20px;border:0;border-radius:4px;background:var(--btn);color:var(--btnt);font:600 19px Barlow,Arial,sans-serif;cursor:pointer;width:100%}
 button.alt{background:transparent;color:inherit;border:2px solid currentColor}
@@ -39,7 +39,7 @@ button:disabled{opacity:.55;cursor:wait}
 @media(any-pointer:coarse){.cam{display:grid}}
 #photo{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}#photo:focus-visible+.cam{outline:3px solid #1769e0;outline-offset:2px}#photo:disabled+.cam{opacity:.55}
 :focus-visible{outline:3px solid #1769e0;outline-offset:2px}
-#fScan .note{margin:16px 0 0}#fScan small{margin-top:12px}form>div,form>fieldset{margin:0 0 16px}#diffs{margin-top:16px}
+#countBox{margin-top:16px}#countNote{margin-top:6px}#fScan .note{margin:16px 0 0}#fScan small{margin-top:12px}form>div,form>fieldset{margin:0 0 16px}#diffs{margin-top:16px}
 .see{display:flex;gap:10px;align-items:center;min-height:44px;margin:4px 0 0;font-weight:500}.see input{width:22px;height:22px;margin:0}
 fieldset{border:0;padding:0}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -64,6 +64,8 @@ fieldset{border:0;padding:0}
 dl{align-items:end;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}dt{font-size:15px;color:var(--soft)}dd{margin:0;font-size:36px}
 ul{list-style:none;margin:8px 0 0;padding:0}li{border-top:1px solid var(--line);padding:9px 0}
 li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-weight:600}small{font-size:15px;color:var(--soft);display:block}
+.more{margin-top:26px}.gap{margin-top:12px}.row{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:end}
+.four{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:480px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}.dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}#admin h2+.row{margin-top:10px}#dayList,#reviewList{max-height:420px;overflow:auto}
 .solo #work{grid-column:1/-1;width:100%;max-width:640px;margin:auto}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}h1{font-size:27px}}
 #live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
@@ -131,6 +133,7 @@ li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-w
       </div>
       <p class="note" id="cStale" hidden></p>
       <p class="note" id="cPrev" hidden></p>
+      <p class="note" id="cTwin" hidden></p>
       <form id="fCheck">
         <div id="ask">
           <fieldset><legend>¿El pallet coincide con estos datos?</legend>
@@ -139,7 +142,8 @@ li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-w
               <label class="opt"><input type="radio" name="cond" id="harm" value="0"><span>No coincide</span></label>
             </div>
           </fieldset>
-          <fieldset id="diffs" hidden><legend>¿Qué no coincide?</legend><div class="two" id="diffList"></div></fieldset>
+          <fieldset id="diffs" hidden><legend>¿Qué no coincide?</legend><div class="two" id="diffList"></div>
+            <div id="countBox" hidden><label for="count">¿Cuántas cajas contaste?</label><input id="count" type="text" inputmode="numeric" maxlength="5" autocomplete="off"><small id="countNote"></small></div></fieldset>
         </div>
         <div id="obsBox"><label for="obs">Observación (opcional)</label><textarea id="obs" rows="2" maxlength="300"></textarea></div>
         <p class="err" role="alert" hidden></p>
@@ -160,6 +164,24 @@ li b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-w
     <small id="fresh"></small>
     <h2 style="margin-top:22px">Últimos registros</h2>
     <ul id="log"></ul>
+  </section>
+
+  <section class="label wide" id="admin" hidden>
+    <h2>Leído en el día</h2>
+    <div class="row"><div><label for="day">Fecha de proceso</label><input id="day" type="date"></div><button type="button" class="alt" id="seeDay">Ver</button></div>
+    <dl class="four"><div><dt>Leídos</dt><dd class="num" id="dAll">0</dd></div><div><dt>Conformes</dt><dd class="num" id="dOk">0</dd></div><div><dt>Observados</dt><dd class="num" id="dBad">0</dd></div><div><dt>Sin validar</dt><dd class="num" id="dNone">0</dd></div></dl>
+    <p class="note" id="dayNote" role="status" hidden></p>
+    <ul id="dayList"></ul>
+    <h2 class="more">Por revisar</h2>
+    <small>Pallets que figuran en el sistema y nadie ha validado.</small>
+    <button type="button" class="alt gap" id="review">Ver pallets por revisar</button>
+    <p class="note gap" id="reviewNote" role="status" hidden></p>
+    <ul id="reviewList"></ul>
+    <h2 class="more">Comparar en Excel</h2>
+    <small>Sistema contra validado, máximo 31 días.</small>
+    <div class="dates gap"><div><label for="from">Desde</label><input id="from" type="date"></div><div><label for="to">Hasta</label><input id="to" type="date"></div></div>
+    <button type="button" class="gap" id="excel">Descargar Excel</button>
+    <p class="note gap" id="excelNote" role="status" hidden></p>
   </section>
 </main>
 <dialog id="live" aria-label="Escanear con la cámara">
