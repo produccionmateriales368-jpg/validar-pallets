@@ -19,6 +19,9 @@ const OPEN = { CORREGIDO: ['CORREGIDO EN EL SISTEMA', 'k-ok', 'El sistema ya coi
   CAMBIO: ['CAMBIÓ EN EL SISTEMA', 'k-wait', 'El sistema cambió. Revisa si ya coincide con el pallet.'],
   NO_FIGURA: ['YA NO FIGURA', 'k-wait', 'Este código ya no figura en el sistema. Puede que el pallet tenga otro código.'],
   PENDIENTE: ['PENDIENTE', 'k-bad', 'El sistema sigue igual que cuando se observó.'] };
+// Título de la franja verde en cada sección.
+const TITLES = { Validar: ['Control de Pallets', 'Validación de operaciones', 'scan'], Observaciones: ['Observaciones', 'Pallets por levantar', 'clip'], Dia: ['Leídos en el día', 'Según la fecha de proceso', 'book'],
+  Revisar: ['Por revisar', 'Pallets que nadie ha validado', 'list'], Excel: ['Excel', 'El sistema contra lo validado', 'excel'], Usuarios: ['Usuarios', 'Quién puede entrar a la app', 'users'] };
 const TABS = ['Validar', 'Observaciones', 'Dia', 'Revisar', 'Excel', 'Usuarios'];
 let fromList = false, people = null, editing = null, session = null, current = null, requestId = null, tab = 'Validar', day = null, filter = '';
 
@@ -37,39 +40,43 @@ const dmy = t => t.replace(/^(\d+)-(\d+)-(\d+)/, '$3/$2/$1');
 
 function show(view) {
   VIEWS.forEach(v => $(v).hidden = v !== view);
+  document.body.classList.toggle('busy', view !== 'scan');   // en el teléfono, el pallet abierto ocupa toda la pantalla
   const focus = { scan: 'code', result: 'next' }[view];
-  if (focus) $(focus).focus();
+  if (focus) $(focus).focus({ preventScroll: true });
   else if (view === 'check' && $('save').hidden) { $('back').focus({ preventScroll: true }); window.scrollTo(0, 0); }
-  else window.scrollTo(0, 0);
+  if (view !== 'check' || !$('save').hidden) window.scrollTo(0, 0);
 }
 function logout() {
   session = null;
-  $('work').hidden = $('side').hidden = $('who').hidden = $('mark').hidden = $('tabs').hidden = true;
+  ['work', 'side', 'counts', 'who', 'mark', 'tabs', 'hero'].forEach(i => { $(i).hidden = true; });
+  openMenu(false);
   TABS.forEach(t => { $('p' + t).hidden = true; });
   document.body.className = 'out';
   $('login').hidden = false;
   // Otra persona puede entrar en el mismo teléfono.
   day = people = editing = null; $('find').value = '';
   document.querySelectorAll('dialog.box[open]').forEach(d => d.close());
-  fromList = false; setText('pending', '');
+  fromList = false; showCounts({ cuenta: { conformes: 0, observados: 0 }, pendientes: 0 });
   ['openList', 'closedList', 'usersList', 'log', 'dayList', 'reviewList', 'filters', 'meter'].forEach(i => $(i).replaceChildren());
-  ['dayNote', 'reviewNote', 'excelNote', 'alert', 'sync', 'dayText', 'openText', 'openNote'].forEach(i => setText(i, ''));
+  ['dayNote', 'reviewNote', 'excelNote', 'alert', 'dayText', 'openText', 'openNote'].forEach(i => setText(i, ''));
   $('user').focus();
 }
 // Una sola hora de datos para toda la pantalla.
 function freshness(r) {
   setText('alert', r.aviso);
-  const when = document.createElement('span');
-  when.textContent = ' de las';
   $('sync').hidden = false;
-  $('sync').replaceChildren(...r.excel ? ['Datos', when, ' ' + (r.excel.startsWith(dmy(today())) ? r.excel.slice(11) : r.excel.slice(11) + ' del ' + r.excel.slice(0, 5))] : ['Datos de ejemplo']);
+  $('syncText').textContent = !r.excel ? 'Datos de ejemplo' : 'Datos: ' + (r.excel.startsWith(dmy(today())) ? '' : r.excel.slice(0, 5) + ' ') + r.excel.slice(11);
   $('sync').classList.toggle('old', !!r.aviso);
 }
 function openTab(name) {
   tab = name;
-  TABS.forEach(t => { $('p' + t).hidden = t !== name; $('t' + t).setAttribute('aria-selected', t === name); $('t' + t).tabIndex = t === name ? 0 : -1; });
+  TABS.forEach(t => { $('p' + t).hidden = t !== name; t === name ? $('t' + t).setAttribute('aria-current', 'page') : $('t' + t).removeAttribute('aria-current'); });
+  document.body.dataset.tab = name;
+  openMenu(false);
+  const [title, sub, icon] = TITLES[name];
+  $('title').textContent = title; $('sub').textContent = sub; $('heroIcon').setAttribute('href', '#i-' + icon);
   window.scrollTo(0, 0);
-  if (name === 'Validar' && !$('scan').hidden) $('code').focus();
+  if (name === 'Validar' && !$('scan').hidden) $('code').focus({ preventScroll: true });
   update();
 }
 function next() {
@@ -106,21 +113,20 @@ onSubmit('fLogin', async () => {
   const r = await call('entrar', $('user').value, $('pass').value);
   session = r.sesion;
   $('pass').value = ''; $('pass').type = 'password'; $('see').checked = false;
-  $('name').textContent = r.nombre;
+  $('name').textContent = r.nombre; $('myRole').textContent = r.rol || '';
   freshness(r);
   $('login').hidden = true;
-  $('work').hidden = $('who').hidden = $('mark').hidden = false;
+  $('work').hidden = $('who').hidden = $('mark').hidden = $('hero').hidden = false;
   const side = r.registrar || !!(r.puede && r.puede.verTodo);
-  $('side').hidden = !side;
+  $('side').hidden = $('counts').hidden = !side;
   // Lo que no puede hacer cada rol lo rechaza el servidor; aquí solo se oculta.
   const can = r.puede || { validar: true, verTodo: r.admin, usuarios: false };
-  $('tObservaciones').hidden = !r.puede;
+  $('tObservaciones').hidden = $('bell').hidden = $('goObs').hidden = !r.puede;
   $('tabs').hidden = !r.puede && !can.verTodo;
   $('tDia').hidden = $('tRevisar').hidden = $('tExcel').hidden = !can.verTodo;
   $('tUsuarios').hidden = !can.usuarios;
-  $('tabs').classList.toggle('many', TABS.filter(t => !$('t' + t).hidden).length > 4);
-  $('tValidar').textContent = can.validar ? 'Validar' : 'Buscar';
-  document.body.className = 'in' + (side ? '' : ' solo') + ($('tabs').hidden ? '' : ' boss');
+  $('tValidar').querySelector('span').textContent = can.validar ? 'Validar' : 'Buscar';
+  document.body.className = 'in' + (side ? '' : ' solo') + ($('scan').hidden ? ' busy' : '');
   ['day', 'from', 'to'].forEach(i => { $(i).value = today(); });
   if (!current) show('scan');   // si la sesión venció a medio llenar, conserva lo escrito
   openTab('Validar');
@@ -271,7 +277,7 @@ async function readCode(img, sizes) {
   }
   return '';
 }
-function useCode(code) { $('code').value = code; $('fScan').querySelector('button').click(); }
+function useCode(code) { $('code').value = code; $('fScan').requestSubmit(); }
 // La cámara sirve para dos campos: el pallet que se busca y el código nuevo al levantar una observación.
 let scanTo = 'code';
 const scanErr = () => $(scanTo === 'code' ? 'fScan' : 'fCheck').querySelector('.err');
@@ -285,7 +291,7 @@ window.lector = { cargar: loadReader, leer: readCode, usar: gotCode, para: id =>
 $('photo').addEventListener('change', async () => {
   const file = $('photo').files[0], err = scanErr(), cam = $(scanTo === 'code' ? 'cam' : 'newCam');
   if (!file) return;
-  err.hidden = true; $('photo').disabled = true; cam.textContent = 'Leyendo la foto…';
+  err.hidden = true; $('photo').disabled = true; cam.querySelector('span').textContent = 'Leyendo la foto…';
   let msg = 'No se pudo cargar el lector de fotos. Revisa la señal o escribe el código.';
   try {
     await loadReader();
@@ -295,7 +301,7 @@ $('photo').addEventListener('change', async () => {
     if (code) gotCode(code);
   } catch (e) { console.error(e); }
   err.textContent = msg; err.hidden = !msg;
-  $('photo').value = ''; $('photo').disabled = false; cam.textContent = 'Tomar foto del código';
+  $('photo').value = ''; $('photo').disabled = false; cam.querySelector('span').textContent = 'Tomar foto';
 });
 
 $('diffList').innerHTML = DIFFS.map(([k, n]) => `<label class="opt"><input type="checkbox" id="d_${k}"><span>${n}</span></label>`).join('');
@@ -344,13 +350,30 @@ function fill(id, rows) {
   }));
   $(id).closest('table').hidden = !rows.length;
 }
-function item(left, right, detail) {
-  const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('small');
-  [left, right].forEach(t => { const x = document.createElement('span'); x.textContent = t; b.append(x); });
-  b.lastChild.className = 'tag ' + (KIND[right] || 'k-wait');
-  s.textContent = detail.filter(Boolean).join(' · ');
-  li.append(b, s);
-  return li;
+const icon = name => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + name); s.append(u);
+  return s;
+};
+const MONTHS = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'set.', 'oct.', 'nov.', 'dic.'];
+// "23/12/2026 08:10:05" pasa a "23 dic. 2026 · 08:10".
+const longDate = t => t.replace(/^(\d+)\/(\d+)\/(\d+) (\d+:\d+).*/, (_, d, m, y, h) => `${+d} ${MONTHS[m - 1]} ${y} · ${h}`);
+function record(u) {
+  const el = (tag, kind, ...inside) => { const x = document.createElement(tag); x.className = kind; x.append(...inside); return x; };
+  const kind = KIND[u.resultado] || 'k-wait', more = [u.motivo, u.operario].filter(Boolean).join(' · '), end = icon('next');
+  end.classList.add('end');
+  const b = el('button', '', el('span', 'pic', icon('bars')), el('span', '', el('b', '', u.pallet), el('small', '', icon('cal'), longDate(u.fecha)), ...more ? [el('small', '', more)] : []), el('span', 'tag', u.resultado), end);
+  b.type = 'button';
+  b.addEventListener('click', () => useCode(u.pallet));
+  return el('li', kind, b);
+}
+function showCounts(r) {
+  setText('pending', r.pendientes || ''); $('dot').hidden = !r.pendientes;
+  $('nOpen').textContent = r.pendientes || 0; $('nOpen').classList.toggle('zero', !r.pendientes);
+  $('nOk').textContent = r.cuenta.conformes; $('nBad').textContent = r.cuenta.observados;
+  // Solo llegan para quien puede ver lo de todos.
+  $('goRevisar').hidden = r.porRevisar === undefined; $('nRev').textContent = r.porRevisar || 0;
+  $('goDia').hidden = r.leidosHoy === undefined; $('nDay').textContent = r.leidosHoy || 0;
 }
 
 async function loadOpen() {
@@ -470,7 +493,7 @@ $('uCopy').addEventListener('click', async () => {
 });
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
-$('mine').addEventListener('click', () => { openBox('fMine', 'mDone'); showMine(); $('mOld').focus(); });
+$('mine').addEventListener('click', () => { openMenu(false); openBox('fMine', 'mDone'); showMine(); $('mOld').focus(); });
 const showMine = () => ['mOld', 'mNew', 'mAgain'].forEach(i => { $(i).type = $('mSee').checked ? 'text' : 'password'; });
 $('mSee').addEventListener('change', showMine);
 $('mineBox').addEventListener('close', () => $('fMine').reset());
@@ -490,15 +513,7 @@ async function update() {
     else setText(note, /NetworkError|HTTP|conexi/i.test(message(e)) ? 'Sin conexión. Se intentará otra vez en un minuto.' : message(e));
   })]);
 }
-TABS.forEach(t => {
-  $('t' + t).addEventListener('click', () => openTab(t));
-  $('t' + t).addEventListener('keydown', ev => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
-    if (!step) return;
-    const seen = TABS.filter(x => !$('t' + x).hidden), to = seen[(seen.indexOf(t) + step + seen.length) % seen.length];
-    openTab(to); $('t' + to).focus();
-  });
-});
+TABS.forEach(t => $('t' + t).addEventListener('click', () => openTab(t)));
 $('day').addEventListener('change', update);
 $('find').addEventListener('input', () => { if (day) drawDay(); });
 [['before', -1], ['after', 1]].forEach(([id, n]) => $(id).addEventListener('click', () => { $('day').value = addDays($('day').value || today(), n); update(); }));
@@ -598,14 +613,27 @@ async function refresh() {
   }
   if (session !== mine) return;
   freshness(r);
-  setText('pending', r.pendientes || '');
-  $('nOk').textContent = r.cuenta.conformes; $('nBad').textContent = r.cuenta.observados;
-  $('log').replaceChildren(...(r.ultimos.length ? r.ultimos : [null]).map(u => {
-    if (!u) { const li = document.createElement('li'); li.textContent = 'Aún no hay pallets verificados.'; return li; }
-    return item(u.pallet, u.resultado, [u.motivo, u.operario, u.fecha]);
-  }));
+  showCounts(r);
+  $('all').hidden = r.ultimos.length < 4;
+  const focused = [...$('log').children].findIndex(li => li.contains(document.activeElement));
+  $('log').replaceChildren(...r.ultimos.map(record));
+  $('noLog').hidden = r.ultimos.length > 0;
+  if (focused >= 0) $('log').children[focused]?.firstChild.focus({ preventScroll: true });
 }
 
+function openMenu(on) { $('menu').hidden = !on; $('me').setAttribute('aria-expanded', on); }
+$('me').addEventListener('click', () => openMenu($('menu').hidden));
+document.addEventListener('click', ev => { if (!$('menu').contains(ev.target) && !$('me').contains(ev.target)) openMenu(false); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('menu').hidden) { openMenu(false); $('me').focus(); } });
+[['bell', 'Observaciones'], ['goObs', 'Observaciones'], ['goRevisar', 'Revisar']].forEach(([id, name]) => $(id).addEventListener('click', () => openTab(name)));
+$('goDia').addEventListener('click', () => { $('day').value = today(); filter = ''; openTab('Dia'); });
+$('all').addEventListener('click', () => {
+  const few = $('log').classList.toggle('few');
+  $('all').firstChild.textContent = few ? 'Ver todos' : 'Ver menos'; $('all').setAttribute('aria-expanded', !few);
+});
+// El ícono del campo abre la cámara en vivo; si no está disponible, la foto.
+$('scanNow').addEventListener('click', () => ($('openLive').hidden ? $('photo') : $('openLive')).click());
+$('scanNow').hidden = !matchMedia('(any-pointer:coarse)').matches;
 document.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', next));
 $('code').addEventListener('input', () => { fromList = false; });
 $('exit').addEventListener('click', () => { fromList = false; next(); logout(); });

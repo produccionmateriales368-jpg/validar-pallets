@@ -85,8 +85,8 @@ async function abrirCamara(campo) {
     video = flujo;
   } catch (e) {
     if (mio !== turno) return;
-    return fallo(e.name === 'NotAllowedError' ? 'El teléfono no dio permiso para la cámara. Actívalo en los ajustes del navegador o usa Tomar foto del código.'
-      : 'No se pudo abrir la cámara. Usa Tomar foto del código.');
+    return fallo(e.name === 'NotAllowedError' ? 'El teléfono no dio permiso para la cámara. Actívalo en los ajustes del navegador o usa Tomar foto.'
+      : 'No se pudo abrir la cámara. Usa Tomar foto.');
   }
   try {
     $('video').srcObject = video;
