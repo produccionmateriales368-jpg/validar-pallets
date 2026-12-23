@@ -21,7 +21,7 @@ const OPEN = { CORREGIDO: ['CORREGIDO EN EL SISTEMA', 'k-ok', 'El sistema ya coi
   PENDIENTE: ['PENDIENTE', 'k-bad', 'El sistema sigue igual que cuando se observó.'] };
 // Título de la franja verde en cada sección.
 const TITLES = { Validar: ['Control de Pallets', 'Validación de operaciones', 'scan'], Observaciones: ['Observaciones', 'Pallets por levantar', 'clip'], Dia: ['Leídos en el día', 'Según la fecha de proceso', 'book'],
-  Revisar: ['Por revisar', 'Pallets que nadie ha validado', 'list'], Excel: ['Excel', 'El sistema contra lo validado', 'excel'], Usuarios: ['Usuarios', 'Quién puede entrar a la app', 'users'] };
+  Revisar: ['Por revisar', 'Lo que falta validar', 'list'], Excel: ['Excel', 'El sistema contra lo validado', 'excel'], Usuarios: ['Usuarios', 'Quién puede entrar a la app', 'users'] };
 const TABS = ['Validar', 'Observaciones', 'Dia', 'Revisar', 'Excel', 'Usuarios'];
 let fromList = false, people = null, editing = null, session = null, current = null, requestId = null, tab = 'Validar', day = null, filter = '';
 
@@ -137,19 +137,21 @@ onSubmit('fScan', async () => {
   current = r; requestId = newId();
   freshness(r);
   const when = r.excel ? ' Datos recibidos: ' + r.excel + '.' : '';
-  const done = !!r.previa && r.previa.resultado === 'CONFORME';
+  const grew = r.remonte, done = !!r.previa && r.previa.resultado === 'CONFORME' && !grew;
+  const parts = (r.partes || []).map(p => `${p.operario}: ${p.cajas} cajas, el ${dmy(p.fecha)}`).join('. ');
   const [title, text] = {
-    VALIDADO: done ? ['YA VALIDADO', `Por ${r.previa.operario}, el ${r.previa.fecha}.`] : [],
+    VALIDADO: done ? ['YA VALIDADO', r.partes && r.partes.length > 1 ? parts + '.' : `Por ${r.previa.operario}, el ${r.previa.fecha}.`] : [],
+    REMONTE: grew ? ['FALTA REMONTE', `Tenía ${grew.antes} cajas y ahora tiene ${grew.ahora}. Falta validar las ${grew.agregadas} agregadas. Ya validado: ${parts}.`] : [],
     FIGURA: ['LEÍDO', 'Este pallet figura en el sistema.' + when],
     LEIDO: ['LEÍDO', 'Este pallet figura en el sistema.' + when],
     NO_LEIDO: ['NO LEÍDO', 'El lector todavía no ha leído este pallet.' + when],
     ATRASADO: ['SIN CONFIRMAR', 'No figura, pero los datos no están al día. Todavía no se puede saber si ya fue leído.'],
     NO_ENCONTRADO: ['NO FIGURA', 'Revisa el código. Si está bien, puede ser un pallet recién leído: escanéalo otra vez en unos minutos.'
       + (r.dias ? ` También puede ser un pallet de hace más de ${r.dias} días: esos no están en la app.` : '') + when],
-  }[done ? 'VALIDADO' : r.estado === 'NO_ENCONTRADO' && r.aviso ? 'ATRASADO' : r.estado];
+  }[done ? 'VALIDADO' : grew ? 'REMONTE' : r.estado === 'NO_ENCONTRADO' && r.aviso ? 'ATRASADO' : r.estado];
   const read = r.estado === 'LEIDO' || r.estado === 'FIGURA' || done;
-  $('cState').classList.toggle('ok', read);
-  $('cState').classList.toggle('late', title === 'SIN CONFIRMAR');
+  $('cState').classList.toggle('ok', read && !grew);
+  $('cState').classList.toggle('late', title === 'SIN CONFIRMAR' || !!grew);
   $('cTitle').textContent = title; $('cText').textContent = text;
   $('cPallet').textContent = r.pallet;
   $('cData').hidden = !r.datos;
@@ -199,7 +201,7 @@ onSubmit('fScan', async () => {
     $('oNow').textContent = OPEN[open.estado][2] + (open.cambios ? ` ${open.cambios}.` : '');
   }
   if (r.previa && r.previa.resultado === 'LEVANTADO') setText('cPrev', `Este código ya se cerró: ${r.previa.motivo}. Lo anotó ${r.previa.operario}, el ${r.previa.fecha.slice(0, 16)}.`);
-  else setText('cPrev', !r.previa || done || open ? '' : `Antes quedó ${r.previa.resultado.toLowerCase()}: ${r.previa.motivo}. Revísalo otra vez.`);
+  else setText('cPrev', !r.previa || done || grew || open ? '' : `Antes quedó ${r.previa.resultado.toLowerCase()}: ${r.previa.motivo}. Revísalo otra vez.`);
   const twins = (r.parecidos || []).map(p => `${p.pallet} (${p.cajas} cajas)`).join(', ');
   setText('cTwin', twins && !done ? `Posible lectura doble. ${twins} tiene casi el mismo contenido y nadie lo ha validado. Comprueba que sean pallets distintos.` : '');
   const canSave = r.registrar && !done && (r.lineas.length > 0 || !!open);   // en modo consulta solo se muestran los datos
@@ -234,7 +236,7 @@ onSubmit('fCheck', async () => {
   $('rTitle').textContent = r.resultado;
   $('rText').textContent = r.resultado === 'LEVANTADO' ? `${r.pallet}: ${r.motivo}.` + (r.codigoNuevo ? ' Valida también el código nuevo, si todavía falta.' : '')
       + (r.sigue ? ` ${r.pallet} todavía figura en el sistema: pide que lo revisen, para que no se cuente dos veces.` : '')
-    : ok ? `${r.pallet}: ${r.levantada ? 'observación levantada. Quedó conforme.' : 'validado y guardado.'}`
+    : ok ? `${r.pallet}: ${r.levantada ? 'observación levantada. Quedó conforme.' : 'validado y guardado.'}` + (r.agregadas ? ` A tu nombre quedan las ${r.agregadas} cajas agregadas.` : '')
     : `${r.pallet}: ${r.motivo}. Sepáralo y avisa al supervisor. Queda en Observaciones hasta que alguien la levante.`;
   $('next').textContent = fromList ? 'Volver a Observaciones' : 'Siguiente pallet';
   show('result');
@@ -330,7 +332,7 @@ $('count').addEventListener('input', () => {
   $('countNote').textContent = d === null ? '' : `El sistema dice ${total}. ` + (d ? `${d < 0 ? 'Faltan' : 'Sobran'} ${Math.abs(d)}.` : 'Es la misma cantidad.');
 });
 // ---------- Administrador. El permiso se comprueba en el servidor en cada pedido.
-const KIND = { ACTIVO: 'k-ok', CONFORME: 'k-ok', LEVANTADO: 'k-all', LEVANTADA: 'k-ok', OBSERVADO: 'k-bad', 'NO LEIDO': 'k-bad' };
+const KIND = { 'FALTA REMONTE': 'k-wait', ACTIVO: 'k-ok', CONFORME: 'k-ok', LEVANTADO: 'k-all', LEVANTADA: 'k-ok', OBSERVADO: 'k-bad', 'NO LEIDO': 'k-bad' };
 const plain = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const message = e => String(e.message || e).replace(/^(Error: )+/, '');
 const clock = () => new Date().toTimeString().slice(0, 5);
@@ -403,8 +405,8 @@ async function loadDay() {
 function drawDay() {
   const r = day;
   const closed = r.levantados || 0;   // códigos que se cerraron
-  const groups = [['', 'Leídos', r.total, 'k-all'], ['CONFORME', 'Conformes', r.conformes, 'k-ok'], ['OBSERVADO', 'Observados', r.observados, 'k-bad'], ['SIN VALIDAR', 'Sin validar', r.sinValidar, 'k-wait'], ...closed ? [['LEVANTADO', 'Con código cerrado', closed, 'k-all']] : []];
-  const done = r.total - r.sinValidar;
+  const groups = [['', 'Leídos', r.total, 'k-all'], ['CONFORME', 'Conformes', r.conformes, 'k-ok'], ['OBSERVADO', 'Observados', r.observados, 'k-bad'], ['SIN VALIDAR', 'Sin validar', r.sinValidar, 'k-wait'], ...r.remontes ? [['FALTA REMONTE', 'Falta el remonte', r.remontes, 'k-wait']] : [], ...closed ? [['LEVANTADO', 'Con código cerrado', closed, 'k-all']] : []];
+  const done = r.total - r.sinValidar - (r.remontes || 0);
   setText('dayText', (r.total ? `${done} de ${r.total} pallets revisados.` : 'No hay pallets de ese día.') + ` Se actualiza sola cada minuto; última vez, ${clock()}.`);
   $('meter').replaceChildren(...groups.slice(1).filter(g => g[2]).map(g => { const i = document.createElement('i'); i.className = g[3]; i.style.width = 100 * g[2] / r.total + '%'; return i; }));
   const focused = document.activeElement?.dataset?.f;
@@ -422,14 +424,14 @@ function drawDay() {
     && (!words || plain([p.pallet, p.operario, p.motivo, p.linea].join(' ')).includes(words)));
   setText('dayNote', r.total > r.lista.length ? `Se muestran ${r.lista.length} de ${r.total}. Descarga el Excel para verlos todos.` : r.total && !rows.length ? 'Ningún pallet coincide con lo que buscas.' : '');
   fill('dayList', rows.map(p => [p.pallet, [p.resultado, KIND[p.resultado] || 'k-wait'], [p.cajas, 'n', 'Cajas:'], [p.linea || '', '', 'Línea:'], p.operario,
-    [p.motivo, p.aparecio && p.aparecio.slice(0, 10) > r.dia && 'Apareció en la app el ' + dmy(p.aparecio)].filter(Boolean).join('. ')]));
+    [p.faltan && `Faltan validar ${p.faltan} cajas agregadas`, p.motivo, p.aparecio && p.aparecio.slice(0, 10) > r.dia && 'Apareció en la app el ' + dmy(p.aparecio)].filter(Boolean).join('. ')]));
 }
 async function loadReview() {
   const r = await call('porRevisar', session);
-  setText('reviewText', r.total ? `${r.total} pallets sin validar después de ${r.horas} horas.` + (r.dobles ? ` ${r.dobles} con posible lectura doble, al inicio de la lista.` : '') : 'No hay pallets pendientes de revisar.');
+  setText('reviewText', r.total ? `${r.total - (r.remontes || 0)} pallets sin validar después de ${r.horas} horas.` + (r.dobles ? ` ${r.dobles} con posible lectura doble, al inicio de la lista.` : '') + (r.remontes ? ` En ${r.remontes} falta validar el remonte.` : '') : 'No hay pallets pendientes de revisar.');
   setText('reviewNote', r.total > r.lista.length ? `Se muestran los primeros ${r.lista.length}.` : '');
-  fill('reviewList', r.lista.map(p => [p.pallet, p.gemelos.length ? ['POSIBLE DOBLE', 'k-bad'] : ['SIN VALIDAR', 'k-wait'],
-    [p.gemelos.length ? p.gemelos.join(', ') + ', ya validado' : '', '', 'Se parece a'], [p.cajas, 'n', 'Cajas:'], p.caja, [p.fuc, '', 'FUC'], [p.linea || '', '', 'Línea:'], [dmy(p.desde), '', 'Desde']]));
+  fill('reviewList', r.lista.map(p => [p.pallet, p.gemelos.length ? ['POSIBLE DOBLE', 'k-bad'] : [p.remonte ? 'FALTA REMONTE' : 'SIN VALIDAR', 'k-wait'],
+    p.remonte ? `Faltan ${p.remonte.agregadas} cajas. ${p.operario} validó ${p.remonte.antes}, el ${dmy(p.fecha)}` : [p.gemelos.length ? p.gemelos.join(', ') + ', ya validado' : '', '', 'Se parece a'], [p.cajas, 'n', 'Cajas:'], p.caja, [p.fuc, '', 'FUC'], [p.linea || '', '', 'Línea:'], [dmy(p.desde), '', 'Desde']]));
 }
 async function loadUsers() {
   people = await call('usuarios', session);
@@ -524,11 +526,12 @@ $('quick').replaceChildren(...[['Hoy', 0, 0], ['Ayer', -1, -1], ['Últimos 7 dí
   return x;
 }));
 
-const COLUMNS = [['pallet', 'Pallet', 18], ['resultado', 'Resultado', 14], ['dia', 'Fecha de proceso', 20], ['validado', 'Validado', 17], ['operario', 'Validado por', 20],
+const COLUMNS = [['pallet', 'Pallet', 18], ['resultado', 'Resultado', 14], ['dia', 'Fecha de proceso', 20], ['validado', 'Validado', 17], ['operario', 'Validado por', 20], ['partes', 'Quién validó cada parte', 34],
   ['cajas', 'Cajas sistema', 17], ['validadas', 'Cajas validadas', 19], ['diferencia', 'Diferencia', 14], ['motivo', 'Qué no coincide', 40], ['observacion', 'Observación', 28],
   ['dobles', 'Posible doble de', 22], ['cambios', 'Cambió en el sistema después de validar', 40], ['enSistema', 'Figura en el sistema', 18], ['estado', 'Estado del pallet', 16],
   ['linea', 'Línea', 14], ['caja', 'Tipo de caja', 24], ['marca', 'Marca', 24], ['plu', 'Etiqueta PLU', 14], ['exportador', 'Exportador', 24], ['cliente', 'Cliente', 20], ['destino', 'Destino', 18],
   ['variedad', 'Variedad', 12], ['calibre', 'Calibre', 10], ['categoria', 'Categoría', 11], ['kilos', 'Kilos', 10], ['fuc', 'FUC', 24], ['trazabilidad', 'Trazabilidad', 24], ['clp', 'CLP', 24]];
+const PARTS = [['pallet', 'Pallet', 18], ['parte', 'Parte', 20], ['cajas', 'Cajas que validó', 18], ['total', 'Cajas del pallet al validar', 26], ['operario', 'Validado por', 24], ['fecha', 'Fecha', 17]];
 const NOTES = [['pallet', 'Pallet', 18], ['estado', 'Estado', 14], ['motivo', 'Qué se observó', 50], ['nota', 'Nota al observar', 30], ['operario', 'Observó', 22], ['fecha', 'Observada', 17],
   ['levanto', 'Levantó', 22], ['cuando', 'Levantada', 17], ['solucion', 'Cómo se levantó', 34], ['codigoNuevo', 'Código nuevo', 18], ['notaFinal', 'Nota al levantar', 30]];
 $('excel').addEventListener('click', async () => {
@@ -550,13 +553,14 @@ async function makeExcel() {
   const both = r.filas.filter(f => f.diferencia !== '');
   const ok = count('CONFORME'), none = count('SIN VALIDAR'), closed = count('LEVANTADO'), notes = r.observaciones || [];
   const summary = [['Comparación del sistema con lo validado', ''], ['Desde', dmy(r.desde)], ['Hasta', dmy(r.hasta)], ['Creado', r.creado], ['Datos del sistema recibidos', r.excel], ['', ''],
-    ['Pallets', r.filas.length], ['Conformes', ok], ['Observados', r.filas.length - ok - none - closed], ['Con código cerrado', closed], ['Sin validar', none], ['Con posible lectura doble', r.filas.filter(f => f.dobles).length], ['', ''],
+    ['Pallets', r.filas.length], ['Conformes', ok], ['Observados', r.filas.length - ok - none - closed - count('FALTA REMONTE')], ['Con código cerrado', closed], ['Sin validar', none], ['Falta validar el remonte', count('FALTA REMONTE')], ['Con posible lectura doble', r.filas.filter(f => f.dobles).length], ['', ''],
     ['Observaciones de esas fechas', notes.length], ['Levantadas', notes.filter(n => n.cuando).length], ['Pendientes de levantar', notes.filter(n => !n.cuando).length], ['', ''],
     ['Cajas en el sistema, todos los pallets', sum('cajas')], ['Cajas en el sistema, solo pallets con cajas validadas', both.reduce((a, f) => a + f.cajas, 0)],
     ['Cajas validadas', both.reduce((a, f) => a + f.validadas, 0)], ['Diferencia', both.reduce((a, f) => a + f.diferencia, 0)], ['', ''],
     ['Incluye los pallets procesados o validados en esas fechas.', ''], [r.aviso, '']];
   const file = xlsx([['Resumen', summary, [58, 22]], ['Pallets', [cols.map(c => c[1]), ...rows], cols.map(c => c[2]), true],
-    ['Observaciones', [NOTES.map(c => c[1]), ...notes.map(n => NOTES.map(([k]) => ['fecha', 'cuando'].includes(k) ? dmy(n[k]) : n[k]))], NOTES.map(c => c[2]), true]]);
+    ['Observaciones', [NOTES.map(c => c[1]), ...notes.map(n => NOTES.map(([k]) => ['fecha', 'cuando'].includes(k) ? dmy(n[k]) : n[k]))], NOTES.map(c => c[2]), true],
+    ['Quién validó', [PARTS.map(c => c[1]), ...(r.partes || []).map(p => PARTS.map(([k]) => k === 'fecha' ? dmy(p[k]) : p[k]))], PARTS.map(c => c[2]), true]]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = `Comparacion_${r.desde}_a_${r.hasta}.xlsx`;
