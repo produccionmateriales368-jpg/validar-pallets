@@ -87,7 +87,7 @@ ul{list-style:none;margin:0;padding:0}#log li{border-top:1px solid var(--line)}#
 #log .pic{display:grid;place-items:center;width:46px;height:42px;flex:none;border-radius:8px;background:#f0f1f2;color:#50564d}#log .pic+span{flex:1}#noLog{margin:0;color:var(--soft)}#log b{display:block;font-weight:700;font-size:16px;overflow-wrap:anywhere}#log small{font-size:13px;font-weight:500;line-height:1.35}#log small svg{width:14px;height:14px;vertical-align:-2px;margin-right:5px}#log .end{width:18px;height:18px;color:#50564d}
 
 /* Pallet abierto */
-form>div,form>fieldset{margin:0 0 16px}form>div:last-child{margin-bottom:0}#countBox,#diffs,#newBox{margin-top:16px}#countNote{margin-top:6px}#newLive{margin:12px 0}
+form>div,form>fieldset{margin:0 0 16px}form>div:last-child{margin-bottom:0}#countBox,#diffs,#newBox,#partCount{margin-top:16px}#countNote,#partNote{margin-top:6px}#newLive{margin:12px 0}
 .see{display:flex;gap:10px;align-items:center;min-height:44px;margin:4px 0 0;font-weight:500}.see input{width:22px;height:22px;margin:0;accent-color:#2a7202}
 fieldset{border:0;padding:0}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .opt{position:relative;margin:0}.opt input{position:absolute;opacity:0;inset:0;pointer-events:none}
@@ -138,7 +138,7 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
 @media(max-width:479px){#goBox>*{gap:8px;padding-inline:8px;font-size:15px;white-space:nowrap}#goBox svg{width:22px;height:22px}.go{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.go button{gap:7px;padding-inline:9px;font-size:12.5px}.go svg{width:21px;height:21px}#goObs b{min-width:26px;height:26px;padding:0 6px;font-size:14px}#goObs svg:last-child{width:16px}#goDia b{font-size:21px}.stat{grid-template-columns:auto 1fr}.stat span{grid-column:1/-1;grid-row:1}.stat svg{width:32px;height:32px;grid-row:2/4}.stat{column-gap:8px;padding:8px 10px}.stat span{font-size:13px}
 #log button{gap:9px}#log .pic{width:38px}#log b{font-size:14.5px}#log .tag{font-size:11.5px;padding:4px 7px}}
 @media(max-width:374px){#hero h1{font-size:19px}.go button{font-size:11.8px;gap:6px}#sync svg,#log .pic{display:none}#tabs button{font-size:10.5px;padding-inline:2px}}
-#live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
+#partLink{width:auto;min-height:44px;margin:4px 0 0;padding:0 4px;background:none;box-shadow:none;border:0;color:var(--okt);font-size:16px;font-weight:600;text-decoration:underline}#live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
 #live[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 #live video{width:100%;height:100%;object-fit:cover}#live div{padding:14px 16px 20px}#live p{margin:0 0 12px;text-align:center}
 #live button{background:#fff;color:#1b2413}#install{margin-top:12px}
@@ -252,6 +252,7 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
       <p class="note" id="cStale" hidden></p>
       <p class="note" id="cPrev" hidden></p>
       <div class="pend" id="cOpen" hidden><h3>Observación pendiente</h3><p id="oWhat"></p><p id="oWho"></p><p id="oNow"></p></div>
+      <p class="note" id="cSplit" hidden></p>
       <p class="note" id="cTwin" hidden></p>
       <form id="fCheck">
         <div id="ask">
@@ -259,9 +260,12 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
             <div class="two">
               <label class="opt"><input type="radio" name="cond" id="good" value="1"><span>Sí, todo</span></label>
               <label class="opt"><input type="radio" name="cond" id="harm" value="0"><span>No coincide</span></label>
+              <label class="opt full" id="partBox"><input type="radio" name="cond" id="part" value="3"><span id="partText">Coincide, pero solo revisé una parte</span></label>
               <label class="opt full" id="goneBox" hidden><input type="radio" name="cond" id="gone" value="2"><span>Tiene otro código o ya no existe</span></label>
             </div>
           </fieldset>
+          <button type="button" id="partLink" hidden>¿Solo revisaste una parte?</button>
+          <div id="partCount" hidden><label for="partN">¿Cuántas cajas revisaste?</label><input id="partN" type="text" inputmode="numeric" maxlength="5" autocomplete="off"><small id="partNote"></small></div>
           <fieldset id="diffs" hidden><legend>¿Qué no coincide?</legend><div class="two" id="diffList"></div>
             <div id="countBox" hidden><label for="count">¿Cuántas cajas contaste?</label><input id="count" type="text" inputmode="numeric" maxlength="5" autocomplete="off"><small id="countNote"></small></div></fieldset>
         </div>
