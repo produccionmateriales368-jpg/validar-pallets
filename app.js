@@ -270,8 +270,8 @@ async function readCode(img, sizes) {
     x.drawImage(img, 0, 0, c.width, c.height);
     const found = (await ZXingWASM.readBarcodes(x.getImageData(0, 0, c.width, c.height), { formats: ['Code39', 'Code128', 'QRCode'], tryHarder: true }))
       .filter(r => r.isValid).map(r => r.text.trim());
-    // La tarja puede tener otros códigos: se prefiere el que tiene forma de pallet, como EJ-10-EX00001.
-    const code = found.find(t => /^\*?([A-Z]-)?[A-Z]{2,}-\w+-\w+\*?$/i.test(t)) || found[0];
+    // La tarja puede tener otros códigos: se prefiere el que tiene forma de pallet, como EJ-10-EX00001 o 10-35-00001.
+    const code = found.find(t => /^\*?(([A-Z]-)?[A-Z]{2,}-\w+-\w+|(C-)?\d{1,3}-\d{1,3}-\d{4,})\*?$/i.test(t)) || found[0];
     if (code) return code;
     if (k === 1) break;
   }
