@@ -202,7 +202,7 @@ onSubmit('fScan', async () => {
     $('oNow').textContent = OPEN[open.estado][2] + (open.cambios ? ` ${open.cambios}.` : '');
   }
   $('giveBack').hidden = !r.devolver || r.devolver.vencido;
-  setText('noReturn', r.devolver && r.devolver.vencido ? `Ya no se puede devolver: pasaron más de ${r.devolver.horas} horas desde que se validó.` : '');
+  setText('noReturn', r.devolver && r.devolver.vencido ? `Ya no se puede devolver: pasaron más de ${r.devolver.horas} horas desde que se validó.` : r.devuelveOtro ? 'Lo validó otra persona, todo o una parte. Si hay que devolverlo, avisa al inspector o al administrador.' : '');
   if (r.devolver) $('until').textContent = `Se puede devolver hasta el ${dmy(r.devolver.hasta)}.`; $('fReturn').hidden = true;
   if (r.previa && r.previa.resultado === 'DEVUELTO') setText('cPrev', `Lo devolvió ${r.previa.operario}, el ${r.previa.fecha.slice(0, 16)}: ${r.previa.motivo}. Revísalo como si fuera nuevo.`);
   else if (r.previa && r.previa.resultado === 'LEVANTADO') setText('cPrev', `Este código ya se cerró: ${r.previa.motivo}. Lo anotó ${r.previa.operario}, el ${r.previa.fecha.slice(0, 16)}.`);

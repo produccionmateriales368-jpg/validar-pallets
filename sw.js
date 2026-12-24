@@ -1,5 +1,5 @@
 // Guarda la página para que abra rápido. Los datos de pallets nunca se guardan aquí: siempre se piden a Google.
-const CAJA = 'validar-v12';
+const CAJA = 'validar-v13';
 const ARCHIVOS = ['./', 'app.js', 'movil.js', 'manifest.webmanifest', 'icono-192.png', 'frutas.webp',
   'zxing.js', 'zxing_reader.wasm'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
