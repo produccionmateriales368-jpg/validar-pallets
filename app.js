@@ -142,7 +142,7 @@ onSubmit('fScan', async () => {
   const parts = (r.partes || []).map(p => `${p.operario}: ${p.cajas} cajas, el ${dmy(p.fecha)}`).join('. ');
   const [title, text] = {
     VALIDADO: done ? ['YA VALIDADO', r.partes && r.partes.length > 1 ? parts + '.' : `Por ${r.previa.operario}, el ${r.previa.fecha}.`] : [],
-    PARTE: grew ? ['FALTA UNA PARTE', `Faltan validar ${grew.faltan} de las ${grew.total} cajas. Ya validado: ${parts}.`] : [],
+    PARTE: grew ? ['POR VALIDAR COMPLEMENTO', `Faltan validar ${grew.faltan} de las ${grew.total} cajas. Ya validado: ${parts}.`] : [],
     FIGURA: ['LEÍDO', 'Este pallet figura en el sistema.' + when],
     LEIDO: ['LEÍDO', 'Este pallet figura en el sistema.' + when],
     NO_LEIDO: ['NO LEÍDO', 'El lector todavía no ha leído este pallet.' + when],
@@ -380,7 +380,7 @@ $('count').addEventListener('input', () => {
   $('countNote').textContent = d === null ? '' : `El sistema dice ${total}. ` + (d ? `${d < 0 ? 'Faltan' : 'Sobran'} ${Math.abs(d)}.` : 'Es la misma cantidad.');
 });
 // ---------- Administrador. El permiso se comprueba en el servidor en cada pedido.
-const KIND = { DEVUELTO: 'k-wait', 'FALTA UNA PARTE': 'k-wait', ACTIVO: 'k-ok', CONFORME: 'k-ok', LEVANTADO: 'k-all', LEVANTADA: 'k-ok', OBSERVADO: 'k-bad', 'NO LEIDO': 'k-bad' };
+const KIND = { DEVUELTO: 'k-wait', 'POR VALIDAR COMPLEMENTO': 'k-wait', ACTIVO: 'k-ok', CONFORME: 'k-ok', LEVANTADO: 'k-all', LEVANTADA: 'k-ok', OBSERVADO: 'k-bad', 'NO LEIDO': 'k-bad' };
 const plain = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const message = e => String(e.message || e).replace(/^(Error: )+/, '');
 const clock = () => new Date().toTimeString().slice(0, 5);
@@ -461,7 +461,7 @@ async function loadDay() {
 function drawDay() {
   const r = day;
   const closed = r.levantados || 0;   // códigos que se cerraron
-  const groups = [['', 'Leídos', r.total, 'k-all'], ['CONFORME', 'Conformes', r.conformes, 'k-ok'], ['OBSERVADO', 'Observados', r.observados, 'k-bad'], ['SIN VALIDAR', 'Sin validar', r.sinValidar, 'k-wait'], ...r.devueltos ? [['DEVUELTO', 'Devueltos', r.devueltos, 'k-wait']] : [], ...r.partes ? [['FALTA UNA PARTE', 'Falta una parte', r.partes, 'k-wait']] : [], ...closed ? [['LEVANTADO', 'Con código cerrado', closed, 'k-all']] : []];
+  const groups = [['', 'Leídos', r.total, 'k-all'], ['CONFORME', 'Conformes', r.conformes, 'k-ok'], ['OBSERVADO', 'Observados', r.observados, 'k-bad'], ['SIN VALIDAR', 'Sin validar', r.sinValidar, 'k-wait'], ...r.devueltos ? [['DEVUELTO', 'Devueltos', r.devueltos, 'k-wait']] : [], ...r.partes ? [['POR VALIDAR COMPLEMENTO', 'Por validar complemento', r.partes, 'k-wait']] : [], ...closed ? [['LEVANTADO', 'Con código cerrado', closed, 'k-all']] : []];
   const done = r.total - r.sinValidar - (r.partes || 0) - (r.devueltos || 0);
   setText('dayText', (r.total ? `${done} de ${r.total} pallets revisados.` : 'No hay pallets de ese día.') + ` Se actualiza sola cada minuto; última vez, ${clock()}.`);
   $('meter').replaceChildren(...groups.slice(1).filter(g => g[2]).map(g => { const i = document.createElement('i'); i.className = g[3]; i.style.width = 100 * g[2] / r.total + '%'; return i; }));
@@ -484,9 +484,9 @@ function drawDay() {
 }
 async function loadReview() {
   const r = await call('porRevisar', session);
-  setText('reviewText', r.total ? `${r.total - (r.partes || 0) - (r.devueltos || 0)} pallets sin validar después de ${r.horas} horas.` + (r.dobles ? ` ${r.dobles} con posible lectura doble, al inicio de la lista.` : '') + (r.partes ? ` En ${r.partes} falta validar una parte.` : '') + (r.devueltos ? ` ${r.devueltos} ${r.devueltos === 1 ? 'se devolvió' : 'se devolvieron'}.` : '') : 'No hay pallets pendientes de revisar.');
+  setText('reviewText', r.total ? `${r.total - (r.partes || 0) - (r.devueltos || 0)} pallets sin validar después de ${r.horas} horas.` + (r.dobles ? ` ${r.dobles} con posible lectura doble, al inicio de la lista.` : '') + (r.partes ? ` En ${r.partes} falta validar el complemento.` : '') + (r.devueltos ? ` ${r.devueltos} ${r.devueltos === 1 ? 'se devolvió' : 'se devolvieron'}.` : '') : 'No hay pallets pendientes de revisar.');
   setText('reviewNote', r.total > r.lista.length ? `Se muestran los primeros ${r.lista.length}.` : '');
-  fill('reviewList', r.lista.map(p => [p.pallet, p.gemelos.length ? ['POSIBLE DOBLE', 'k-bad'] : [p.devuelto ? 'DEVUELTO' : p.falta ? 'FALTA UNA PARTE' : 'SIN VALIDAR', 'k-wait'],
+  fill('reviewList', r.lista.map(p => [p.pallet, p.gemelos.length ? ['POSIBLE DOBLE', 'k-bad'] : [p.devuelto ? 'DEVUELTO' : p.falta ? 'POR VALIDAR COMPLEMENTO' : 'SIN VALIDAR', 'k-wait'],
     p.devuelto && !p.gemelos.length ? `${p.devuelto.motivo}. Lo devolvió ${p.devuelto.operario}, el ${dmy(p.devuelto.fecha)}` : p.falta ? `Faltan ${p.falta.faltan} cajas. Ya validado: ${p.partes}` : [p.gemelos.length ? p.gemelos.join(', ') + ', ya validado' : '', '', 'Se parece a'], [p.cajas, 'n', 'Cajas:'], p.caja, [p.fuc, '', 'FUC'], [p.linea || '', '', 'Línea:'], [dmy(p.desde), '', 'Desde']]));
 }
 async function loadUsers() {
@@ -611,7 +611,7 @@ async function makeExcel() {
   const both = r.filas.filter(f => f.diferencia !== '');
   const ok = count('CONFORME'), none = count('SIN VALIDAR'), closed = count('LEVANTADO'), notes = r.observaciones || [];
   const summary = [['Comparación del sistema con lo validado', ''], ['Desde', dmy(r.desde)], ['Hasta', dmy(r.hasta)], ['Creado', r.creado], ['Datos del sistema recibidos', r.excel], ['', ''],
-    ['Pallets', r.filas.length], ['Conformes', ok], ['Observados', r.filas.length - ok - none - closed - count('FALTA UNA PARTE') - count('DEVUELTO')], ['Con código cerrado', closed], ['Sin validar', none], ['Devueltos, sin validar otra vez', count('DEVUELTO')], ['Falta validar una parte', count('FALTA UNA PARTE')], ['Con posible lectura doble', r.filas.filter(f => f.dobles).length], ['', ''],
+    ['Pallets', r.filas.length], ['Conformes', ok], ['Observados', r.filas.length - ok - none - closed - count('POR VALIDAR COMPLEMENTO') - count('DEVUELTO')], ['Con código cerrado', closed], ['Sin validar', none], ['Devueltos, sin validar otra vez', count('DEVUELTO')], ['Por validar complemento', count('POR VALIDAR COMPLEMENTO')], ['Con posible lectura doble', r.filas.filter(f => f.dobles).length], ['', ''],
     ['Observaciones de esas fechas', notes.length], ['Levantadas', notes.filter(n => n.cuando).length], ['Pendientes de levantar', notes.filter(n => !n.cuando).length], ['Devoluciones de esas fechas', (r.devoluciones || []).length], ['', ''],
     ['Cajas en el sistema, todos los pallets', sum('cajas')], ['Cajas en el sistema, solo pallets con cajas validadas', both.reduce((a, f) => a + f.cajas, 0)],
     ['Cajas validadas', both.reduce((a, f) => a + f.validadas, 0)], ['Diferencia', both.reduce((a, f) => a + f.diferencia, 0)], ['', ''],

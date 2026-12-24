@@ -138,7 +138,7 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
 @media(max-width:479px){#goBox>*{gap:8px;padding-inline:8px;font-size:15px;white-space:nowrap}#goBox svg{width:22px;height:22px}.go{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.go button{gap:7px;padding-inline:9px;font-size:12.5px}.go svg{width:21px;height:21px}#goObs b{min-width:26px;height:26px;padding:0 6px;font-size:14px}#goObs svg:last-child{width:16px}#goDia b{font-size:21px}.stat{grid-template-columns:auto 1fr}.stat span{grid-column:1/-1;grid-row:1}.stat svg{width:32px;height:32px;grid-row:2/4}.stat{column-gap:8px;padding:8px 10px}.stat span{font-size:13px}
 #log button{gap:9px}#log .pic{width:38px}#log b{font-size:14.5px}#log .tag{font-size:11.5px;padding:4px 7px}}
 @media(max-width:374px){#hero h1{font-size:19px}.go button{font-size:11.8px;gap:6px}#sync svg,#log .pic{display:none}#tabs button{font-size:10.5px;padding-inline:2px}}
-.link{width:auto;min-height:44px;margin:4px 0 0;padding:0 4px;background:none;box-shadow:none;border:0;color:var(--okt);font-size:16px;font-weight:600;text-decoration:underline}#giveBack{margin-top:10px;color:var(--badt)}#noReturn{margin:14px 0 0;color:var(--soft)}#fReturn{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}#fReturn h3{margin:0 0 6px;font-size:20px}#fReturn>p{margin:0 0 12px}#whyQuick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}#whyQuick button{width:auto;min-height:44px;padding:6px 14px;font-size:15px}#live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
+.link{width:auto;min-height:44px;margin:4px 0 0;padding:0 4px;background:none;box-shadow:none;border:0;color:var(--okt);font-size:16px;font-weight:600;text-decoration:underline}#giveBack{margin-top:12px}#noReturn{margin:14px 0 0;color:var(--soft)}#fReturn{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}#fReturn h3{margin:0 0 6px;font-size:20px}#fReturn>p{margin:0 0 12px}#whyQuick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}#whyQuick button{width:auto;min-height:44px;padding:6px 14px;font-size:15px}#live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
 #live[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 #live video{width:100%;height:100%;object-fit:cover}#live div{padding:14px 16px 20px}#live p{margin:0 0 12px;text-align:center}
 #live button{background:#fff;color:#1b2413}#install{margin-top:12px}
@@ -278,7 +278,7 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
         <div class="two" id="actions"><button type="button" class="alt" id="back" data-next>Volver</button><button id="save">Guardar</button></div>
       </form>
       <p id="noReturn" hidden></p>
-      <button type="button" class="link" id="giveBack" hidden>Devolver pallet</button>
+      <button type="button" class="alt" id="giveBack" hidden>Devolver pallet</button>
       <form id="fReturn" hidden>
         <h3>Devolver pallet</h3>
         <p>Quedará sin validar, para revisarlo otra vez como nuevo. Lo ya validado queda en el historial. <span id="until"></span></p>
