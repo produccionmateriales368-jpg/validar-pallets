@@ -138,7 +138,7 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
 @media(max-width:479px){#goBox>*{gap:8px;padding-inline:8px;font-size:15px;white-space:nowrap}#goBox svg{width:22px;height:22px}.go{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.go button{gap:7px;padding-inline:9px;font-size:12.5px}.go svg{width:21px;height:21px}#goObs b{min-width:26px;height:26px;padding:0 6px;font-size:14px}#goObs svg:last-child{width:16px}#goDia b{font-size:21px}.stat{grid-template-columns:auto 1fr}.stat span{grid-column:1/-1;grid-row:1}.stat svg{width:32px;height:32px;grid-row:2/4}.stat{column-gap:8px;padding:8px 10px}.stat span{font-size:13px}
 #log button{gap:9px}#log .pic{width:38px}#log b{font-size:14.5px}#log .tag{font-size:11.5px;padding:4px 7px}}
 @media(max-width:374px){#hero h1{font-size:19px}.go button{font-size:11.8px;gap:6px}#sync svg,#log .pic{display:none}#tabs button{font-size:10.5px;padding-inline:2px}}
-#partLink{width:auto;min-height:44px;margin:4px 0 0;padding:0 4px;background:none;box-shadow:none;border:0;color:var(--okt);font-size:16px;font-weight:600;text-decoration:underline}#live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
+.link{width:auto;min-height:44px;margin:4px 0 0;padding:0 4px;background:none;box-shadow:none;border:0;color:var(--okt);font-size:16px;font-weight:600;text-decoration:underline}#giveBack{margin-top:10px;color:var(--badt)}#noReturn{margin:14px 0 0;color:var(--soft)}#fReturn{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}#fReturn h3{margin:0 0 6px;font-size:20px}#fReturn>p{margin:0 0 12px}#whyQuick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}#whyQuick button{width:auto;min-height:44px;padding:6px 14px;font-size:15px}#live{width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#000;color:#fff}
 #live[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 #live video{width:100%;height:100%;object-fit:cover}#live div{padding:14px 16px 20px}#live p{margin:0 0 12px;text-align:center}
 #live button{background:#fff;color:#1b2413}#install{margin-top:12px}
@@ -264,7 +264,7 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
               <label class="opt full" id="goneBox" hidden><input type="radio" name="cond" id="gone" value="2"><span>Tiene otro código o ya no existe</span></label>
             </div>
           </fieldset>
-          <button type="button" id="partLink" hidden>¿Solo revisaste una parte?</button>
+          <button type="button" class="link" id="partLink" hidden>¿Solo revisaste una parte?</button>
           <div id="partCount" hidden><label for="partN">¿Cuántas cajas revisaste?</label><input id="partN" type="text" inputmode="numeric" maxlength="5" autocomplete="off"><small id="partNote"></small></div>
           <fieldset id="diffs" hidden><legend>¿Qué no coincide?</legend><div class="two" id="diffList"></div>
             <div id="countBox" hidden><label for="count">¿Cuántas cajas contaste?</label><input id="count" type="text" inputmode="numeric" maxlength="5" autocomplete="off"><small id="countNote"></small></div></fieldset>
@@ -276,6 +276,15 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
         <div id="obsBox"><label for="obs">Observación (opcional)</label><textarea id="obs" rows="2" maxlength="300"></textarea></div>
         <p class="err" role="alert" hidden></p>
         <div class="two" id="actions"><button type="button" class="alt" id="back" data-next>Volver</button><button id="save">Guardar</button></div>
+      </form>
+      <p id="noReturn" hidden></p>
+      <button type="button" class="link" id="giveBack" hidden>Devolver pallet</button>
+      <form id="fReturn" hidden>
+        <h3>Devolver pallet</h3>
+        <p>Quedará sin validar, para revisarlo otra vez como nuevo. Lo ya validado queda en el historial. <span id="until"></span></p>
+        <div><label for="why">Motivo de la devolución (obligatorio)</label><div id="whyQuick"></div><textarea id="why" rows="2" maxlength="300" required></textarea></div>
+        <p class="err" role="alert" hidden></p>
+        <div class="two"><button type="button" class="alt" id="keep">Cancelar</button><button>Devolver</button></div>
       </form>
     </section>
 
@@ -302,6 +311,9 @@ main{padding:10px 12px 100px}body.out main{padding:24px 16px}.label{padding:16px
     <div class="label">
       <p class="note" id="openNote" role="status" hidden></p>
       <table class="list acts" id="openTable"><thead><tr><th>Pallet</th><th>Estado</th><th>Qué se observó</th><th>Observó</th><th>Línea</th><th></th></tr></thead><tbody id="openList"></tbody></table>
+    </div>
+    <div class="label more" id="backBox" hidden><h2>Devueltos: falta validarlos otra vez</h2>
+      <table class="list acts" id="backTable"><thead><tr><th>Pallet</th><th>Estado</th><th>Motivo</th><th>Devolvió</th><th>Línea</th><th></th></tr></thead><tbody id="backList"></tbody></table>
     </div>
     <div class="label more" id="closedBox" hidden><h2>Levantadas hoy</h2>
       <table class="list" id="closedTable"><thead><tr><th>Pallet</th><th>Cómo quedó</th><th>Qué se observó</th><th>Observó</th><th>Levantó</th></tr></thead><tbody id="closedList"></tbody></table>
